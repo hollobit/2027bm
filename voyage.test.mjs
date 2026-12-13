@@ -372,11 +372,11 @@ test('a home market links each player to its own industry, diplomatic exposure a
     lock(s, 1)
     lock(s, 2)
     const r = s.log[0]
-    assert.equal(
-      r.reports[0].personal[sector],
-      r.changes[sector] + 3 + 1 + r.reports[0].homeDelta[sector],
-    )
-    assert.equal(r.reports[1].personal[sector], r.changes[sector] + 2 + r.reports[1].homeDelta[sector])
+    r.reports.forEach((report, seat) => {
+      const model = sector === 0 ? report.research.modelBonus : 0
+      const expected = r.changes[sector] + (seat === 0 ? 4 : 2) + report.homeDelta[sector] + model
+      assert.ok(Math.abs(report.personal[sector] - expected) < 1e-8)
+    })
     assert.ok(validRun(s))
   }
 })

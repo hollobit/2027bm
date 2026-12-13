@@ -1,3 +1,4 @@
+import { foundation } from './foundation.js'
 // A district tracks the share of eligible residents each service reaches.
 // The values are fictional and independent of account balances or net worth.
 export const services = [
@@ -141,7 +142,9 @@ export function plan(p, profit, w, choice = p.city.policy, extra = p.city.extra)
         p.life.skill,
       ][i]
     : 60
-  const boost = Math.floor(alignment / 25) + Math.floor(civicSkill / 35)
+  const models = foundation(p)
+  const modelSupport = models ? (i === 0 ? models.access : i === 6 ? models.innovation : 0) : 0
+  const boost = Math.floor(alignment / 25) + Math.floor(civicSkill / 35) + modelSupport
   const coverage = city.coverage.map((n, j) => {
     const strain = [w.tech < 35, w.jobs >= 35, w.jobs >= 40, w.safety < 45, w.power >= 50, false, false][
       j
@@ -153,7 +156,15 @@ export function plan(p, profit, w, choice = p.city.policy, extra = p.city.extra)
         : 0
     return limit(n + growth - Number(strain) - upkeep)
   })
-  return { i, budget, grant, contribution, coverage, change: coverage[i] - city.coverage[i] }
+  return {
+    i,
+    budget,
+    grant,
+    contribution,
+    coverage,
+    modelSupport,
+    change: coverage[i] - city.coverage[i],
+  }
 }
 export function fund(p, profit, w) {
   const r = plan(p, profit, w)

@@ -1,3 +1,4 @@
+import { modelCard, modelSummary, modelReport, modelPreview } from './foundation-view.js'
 import {
   services,
   damage,
@@ -313,6 +314,7 @@ function programPicker() {
  <div class="fund-line"><b>이달의 공공사업</b> ${r.budget}만 원</div>
  <label>예산을 쓸 곳 <select id="policy">${services.map(([name, title], i) => `<option value="${i}" ${i === r.i ? 'selected' : ''}>${title} · ${served(city)[i]}%</option>`).join('')}</select></label>
  <p>${services[r.i][0]} <b>${served(city)[r.i]}% → ${next[r.i]}%</b> · 다음 달 ${['기술 +2', '사회 신뢰 +2', '실업 −3', '안전 +3', '전력 부족 −3', '안전 +2 · 사회 신뢰 +1', '기술 +2 · 실업 −1'][r.i]}</p>
+ ${r.modelSupport ? `<p>파운데이션 모델 · ${r.i === 0 ? '개발사 보급 지원' : '자체 개발 역량 지원'} +${r.modelSupport} 반영</p>` : ''}
  ${r.i === 6 ? axInfo(preview) : [0, 2, 3].includes(r.i) ? `<p>AX 생산성 +${productivity(city).gain}% → +${productivity(preview).gain}%</p>` : ''}${r.i === 5 ? `<p>월 복구율 ${recoveryRate(city)}% → ${recoveryRate(preview)}%${recoveryMonths(city) ? ' · 복구 예상 ' + recoveryMonths(city) + ' → ' + recoveryMonths(preview) + '개월' : ''}</p>` : ''}
  <label class="extra"><input type="checkbox" id="extraFund" ${city.extra ? 'checked' : ''} ${p.life.cash < 40 ? 'disabled' : ''}>생활비 40만 원 추가 기부</label>
  <details><summary>기본 지원 60만 원 + 수익 연계 지원 ${r.grant}만 원</summary>
@@ -449,6 +451,7 @@ function objectives() {
  <div class="note">AI 안전성 ${game.world.safety} / 100 · 사회적 신뢰 ${game.world.trust} / 100</div>
  <h3>${role().name} · ${met ? '목표 달성' : '직업 목표'}</h3><p>${role().goal}</p>
  ${c ? `<h3>${c.flag} ${c.name} 산업 대사 · ${homeGoal(p) ? '달성' : '추가 도전'}</h3><p>${short[c.sector]} 시설 ${p.levels[c.sector]} / 2단계 · ${short[partnerSectors[p.home]]} 시설 ${p.levels[partnerSectors[p.home]]} / 1단계 · 자국 우호도 ${p.relations[p.home]} / 3</p><div class="note">${countryEffect()}</div>` : ''}
+ ${modelCard(p)}
  <p class="small">직업 목표와 산업 대사 배지는 최종 결산 시 획득합니다. 기본사회 순위와 별개입니다.</p>
  <div class="split">${btn('profile', '내 직업', 'tab')}${btn('envoy', '외교', 'tab')}${btn('log', '여정 기록', 'tab')}</div>${primary('back', '돌아가기')}`,
     'flag',
@@ -558,7 +561,7 @@ function worldNews() {
     `<div class="gauges">${indicators.map(([k, label, hint]) => `<details><summary>${label}<b>${game.world[k]}</b><meter min="0" max="100" value="${game.world[k]}"></meter></summary>${hint}</details>`).join('')}</div>
  <p class="small">각 지표를 누르면 산업에 미치는 영향을 볼 수 있어요. 안전이나 신뢰가 0이 되면 모두 패배합니다.</p>
  ${btn('envoy', '국가·지역별 협력 제안 · 우호도 ' + p.relations.reduce((a, b) => a + b, 0) + '점')}
- ${worldBox(w)}${impact()}${primary('invest', '투자 전략 보기')}`,
+ ${modelCard(p)}${worldBox(w)}${impact()}${primary('invest', '투자 전략 보기')}`,
     'globe',
   )
   panelArt('world')
@@ -573,7 +576,19 @@ function diplomacy(free = false) {
       '소속 국가·지역을 선택하세요',
       '<p>선택한 지역의 우호도 2로 출발합니다. 이 여정 동안 지역은 유지됩니다.</p>' +
         countries
-          .map((c, i) => btn('home' + i, c.flag + ' ' + c.name + ' · ' + short[c.sector]))
+          .map((c, i) =>
+            btn(
+              'home' + i,
+              c.flag +
+                ' ' +
+                c.name +
+                ' · ' +
+                short[c.sector] +
+                '<small>' +
+                modelSummary({ home: i }) +
+                '</small>',
+            ),
+          )
           .join(''),
       'flag',
     )
@@ -585,7 +600,7 @@ function diplomacy(free = false) {
   modal(
     '세계 외교 · 생활비 ' + money(p.life.cash) + '만 원',
     free ? '국제 협력권 사용' : '외교 사절단',
-    `<p>${free ? '비용 없이 한 지역의 우호도를 2 올립니다.' : '매월 한 곳과 협력해 우호도를 1 높입니다. 비용은 ' + price + '만 원입니다.'} 단계마다 해당 분야 월 수익률에 가산됩니다.</p>
+    `<p>${free ? '비용 없이 한 지역의 우호도를 2 올립니다.' : '매월 한 곳과 협력해 우호도를 1 높입니다. 비용은 ' + price + '만 원입니다.'} 단계마다 해당 분야 월 수익률에 가산됩니다. 다른 지역의 우호도가 2 이상이면 AI 모델에 20% 이상 투자할 때 연구 +1을 추가로 얻습니다.</p>
  ${p.used.envoy !== undefined && !free ? '<div class="note">이달 협력 지역 · ' + countries[p.used.envoy].name + '</div>' : ''}
  ${countries.map((c, i) => `<button data-do="${free ? 'free' : 'send'}${i}" class="option" ${game.phase !== 'ready' || p.relations[i] === 5 || (!free && (p.used.envoy !== undefined || p.life.cash < price)) ? 'disabled' : ''}>${c.flag} ${c.name} · ${p.relations[i]} / 5<small>${c.detail}<br>${short[c.sector]} +${c.bonus}%p / 단계 ${competitive && !free ? ' · ' + countries[c.rival].name + ' 우호도 −1' : ''}</small></button>`).join('')}${btn('world', '세계 지표 보기')}`,
     'globe',
@@ -663,7 +678,7 @@ function openWeights(swap = false) {
       effect +
       '</div>' +
       (swap
-        ? '<p>이번 달 분야별 수익률을 다시 반영합니다. 직업 보너스와 시설 성장, 거래 조건은 유지됩니다.</p>' +
+        ? '<p>이번 달 분야별 수익률을 다시 반영합니다. 직업 보너스와 시설 성장, 연구 성과와 거래 조건은 유지됩니다.</p>' +
           rates(report().personal)
         : '<p>' + role().perk + '</p><p class="small">' + countryEffect() + '</p>') +
       '<p class="small">' +
@@ -671,6 +686,9 @@ function openWeights(swap = false) {
         ? '이미 거래를 마쳤습니다. 이번 달에 적용된 비중입니다.'
         : '비중 하나를 조절하면 나머지가 비례해 바뀝니다. 이번 달부터 다음 변경 전까지 같은 비율로 매달 재투자합니다.') +
       '</p>' +
+      (!locked && !swap && me().home !== undefined
+        ? '<div id="modelPreview" aria-live="polite"></div>'
+        : '') +
       mix +
       sectors
         .map(
@@ -697,6 +715,7 @@ function openWeights(swap = false) {
     'coin',
   )
   function sync() {
+    if ($('#modelPreview')) $('#modelPreview').innerHTML = modelPreview(me(), weights)
     $('#mix').innerHTML = weights
       .map((n, i) => '<i style="width:' + n + '%;background:' + sectors[i].color + '"></i>')
       .join('')
@@ -783,6 +802,7 @@ function compare(finance = false) {
           .map((x, j) => (x ? short[j] + ' ' + x + '%' : ''))
           .filter(Boolean)
           .join(' · ')
+    if (finance && p.home !== undefined) el.querySelector('small').textContent += ' · ' + modelSummary(p)
     if (!finance)
       el.querySelector('small').textContent =
         r.strategy.split(' · ')[0] +
@@ -902,7 +922,7 @@ function news() {
     r.title,
     `<p>${r.text}</p>${rates(r.changes)}
  <div class="note ${r.incident ? 'alert' : ''}">${who()}의 투자 손익 <b>${sign(a.profit)}만 원</b> · ${money(me().balance)}만 원
- ${a.note ? '<br>' + a.note : ''}${a.growth?.length ? '<br>시설 성장 · ' + a.growth.join(', ') : ''}<br>${countryEffect(a.homeDelta)}<br>${link(r)}</div>
+ ${a.note ? '<br>' + a.note : ''}${a.growth?.length ? '<br>시설 성장 · ' + a.growth.join(', ') : ''}<br>${countryEffect(a.homeDelta)}${a.research ? '<br>' + modelReport(a.research) : ''}<br>${link(r)}</div>
  ${me().cards.includes(8) && me().used.card === undefined && a.personal ? btn('card8', '황금카드 · 이달 포트폴리오 교체', 'tab') : ''}
  ${r.chain.length ? '<p class="small">' + r.chain.join('<br>') + '</p>' : ''}
  ${a.repaired || a.down ? recoveryInfo() + '<p class="small">이달 ' + (a.repaired || 0) * 10 + '명 서비스 복구</p>' : ''}
@@ -1086,7 +1106,7 @@ function log() {
             return `<details ${!i ? 'open' : ''}><summary>${r.turn}개월 · ${r.title}</summary>
  <p>${r.text} ${link(r)}</p>${rates(r.changes)}
  <div class="note">${a.weights.map((w, j) => short[j] + ' ' + money(w, 1) + '%').join(' · ')}<br>${money(r.balances[game.seat])}만 원 (${sign(a.profit)}만)
- <br>${[r.event, a.note, a.answer, a.action, a.episode, a.programName, a.ax && 'AX +' + (a.ax.completed - 100) + '% · 정상 완료 ' + a.ax.completed + '건 · 재작업 ' + a.ax.rework + '건', a.program ? a.publicScore + '점 · 중단 ' + (a.down || 0) * 10 + '명' : '', ...r.chain].filter(Boolean).map(escape).join('<br>')}</div>${worldBox(r.world)}</details>`
+ <br>${[r.event, a.note, a.answer, a.action, a.episode, modelReport(a.research), a.programName, a.ax && 'AX +' + (a.ax.completed - 100) + '% · 정상 완료 ' + a.ax.completed + '건 · 재작업 ' + a.ax.rework + '건', a.program ? a.publicScore + '점 · 중단 ' + (a.down || 0) * 10 + '명' : '', ...r.chain].filter(Boolean).map(escape).join('<br>')}</div>${worldBox(r.world)}</details>`
           })
           .join('')
       : '<p>주사위를 굴리면 여기에 기록이 쌓입니다.</p>',
@@ -1123,7 +1143,7 @@ function result() {
        [title, text] = civicEnding(p, game)
      return `<h3>${playerName(game, i)} · ${title}</h3><p>${text}</p>
   <div class="summary">AI 기본사회 <b>${r.score}점 · ${r.place}위</b><br>공공사업 ${money(p.city.spent)}만 원 · 투자 ${money(p.balance)}만 원</div>
-  ${coverageGrid(p)}${recoveryInfo(p)}${axInfo(p.city)}<details><summary>직업 후일담 · ${a.title}</summary><p>${a.text}</p>${a.badges.join(' · ')}</details>`
+  ${modelCard(p)}${coverageGrid(p)}${recoveryInfo(p)}${axInfo(p.city)}<details><summary>직업 후일담 · ${a.title}</summary><p>${a.text}</p>${a.badges.join(' · ')}</details>`
    })
    .join('')}
  ${btn('finance', '투자 성과 비교')}
@@ -1142,7 +1162,7 @@ function download() {
     ...civicRows().map((r) => r.place + '위 ' + r.name + ' 기본사회 ' + r.score + '점'),
     ...game.players.map((p, i) => {
       const ax = productivity(p.city)
-      return `${playerName(game, i)} · AX +${ax.completed - 100}% · 100시간에 ${ax.processed}건 처리 · 재작업 ${ax.rework}건 · 정상 완료 ${ax.completed}건 · 월 복구율 ${recoveryRate(p.city)}% · 누적 피해 ${p.city.unserved}인·월`
+      return `${playerName(game, i)} · ${modelSummary(p)} · AX +${ax.completed - 100}% · 100시간에 ${ax.processed}건 처리 · 재작업 ${ax.rework}건 · 정상 완료 ${ax.completed}건 · 월 복구율 ${recoveryRate(p.city)}% · 누적 피해 ${p.city.unserved}인·월`
     }),
     ...standings(game, false).map(
       (r) => '투자 ' + r.place + '위 ' + r.name + ' ' + r.balance + '만 원 ' + r.gain + '%',
@@ -1160,6 +1180,7 @@ function download() {
             a.answer,
             a.action,
             a.episode,
+            modelReport(a.research),
             a.programName,
             a.ax && `AX +${a.ax.completed - 100}%`,
             a.publicScore,
@@ -1186,7 +1207,7 @@ function story() {
   modal(
     modes[game.mode].name + ' · ' + who() + '의 출발',
     role().name + '의 첫 항해',
-    `<p>${role().story}</p><div class="note">${role().perk}<br>${role().weakness}</div><h3>나의 목표</h3><p>${role().goal}</p><p>${modes[game.mode].description}</p><p>${countryEffect()}</p>${btn('objectives', '세부 목표 보기')}${primary('back', '미래섬으로')}`,
+    `<p>${role().story}</p><div class="note">${role().perk}<br>${role().weakness}</div><h3>나의 목표</h3><p>${role().goal}</p><p>${modes[game.mode].description}</p><p>${countryEffect()}</p>${modelCard(me())}${btn('objectives', '세부 목표 보기')}${primary('back', '미래섬으로')}`,
     role().icon,
   )
   panelArt('post', 0)

@@ -4,6 +4,7 @@ import { createWorld, evolve, rivals, countries, homeEffects, partnerSectors } f
 import { roles, benefit, ending } from './origins.js'
 import { check, options } from './season.js'
 import { modes } from './embark.js'
+import { foundation, advanceResearch, researchLimit } from './foundation.js'
 import {
   district,
   fund,
@@ -62,6 +63,7 @@ function drawCard(s, p) {
 export function assignHome(p, i) {
   if (!countries[i] || p.home !== undefined) return false
   p.home = i
+  p.research = 0
   p.relations[i] = 2
   return true
 }
@@ -182,7 +184,9 @@ export function validRun(s) {
       Number.isInteger(p.city.policy) &&
       p.city.policy >= -1 &&
       p.city.policy < services.length &&
-      (p.home === undefined || countries[p.home]) &&
+      (p.home === undefined || (Number.isInteger(p.home) && countries[p.home])) &&
+      (p.research === undefined ||
+        (Number.isInteger(p.research) && p.research >= 0 && p.research <= researchLimit)) &&
       weights(p.weights) &&
       Number.isFinite(p.balance) &&
       p.relations.length === 8 &&
@@ -421,6 +425,7 @@ export function respond(s, index) {
 }
 function personalRates(s, p, raw, international = true) {
   const rates = [...raw]
+  rates[0] += foundation(p)?.modelBonus ?? 0
   countries.forEach((c, i) => (rates[c.sector] += p.relations[i] * c.bonus))
   if (international)
     homeEffects(p.home, s.deck.history.at(-1).world.kind, s.world.tension).forEach(
@@ -458,7 +463,9 @@ function settle(s) {
         b.relations[opp] = Math.max(0, b.relations[opp] - 1)
       }
     }
-    return mix(b.weights, personalRates(s, b, rates))
+    const returns = mix(b.weights, personalRates(s, b, rates))
+    advanceResearch(b)
+    return returns
   })
   const reports = s.players.map((p) => {
     const { card, deal, response } = p.used
@@ -518,6 +525,7 @@ function settle(s) {
       personal,
       baseRates,
       homeDelta,
+      research: advanceResearch(p),
       weights: [...p.weights],
       profit: round(p.balance - before),
       growth,

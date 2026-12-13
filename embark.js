@@ -1,3 +1,4 @@
+import { modelCard } from './foundation-view.js'
 import { roles } from './origins.js'
 import { countries, partnerSectors } from './universe.js'
 import { sectors } from './exchange.js'
@@ -126,6 +127,7 @@ export function embark({ modal, drawArts, start, cancel }) {
           <select id="homeRegion">${countries.map((c, i) => `<option value="${i}">${c.flag} ${c.name} · ${sectors[c.sector].name}</option>`).join('')}</select>
         </label>
         <p class="small" id="homePerk" aria-live="polite"></p>
+        <div id="homeModels" aria-live="polite"></div>
         <div class="boarding-pass" aria-live="polite" aria-atomic="true"></div>
       </div>
       <footer>
@@ -171,6 +173,7 @@ export function embark({ modal, drawArts, start, cancel }) {
     const c = countries[homes[seat]]
     find('#homePerk').textContent =
       `${c.detail} 우호도 2로 출발해 ${sectors[c.sector].name} +2%p. 협력기에는 ${sectors[partnerSectors[homes[seat]]].name} +1%p, 경쟁기 또는 긴장도 60 이상이면 대신 주력 분야 −3%p.`
+    find('#homeModels').innerHTML = modelCard({ home: homes[seat] }, true)
     find('.boarding-pass').innerHTML = pass(roles[seats[seat]], seat)
     find('#depart').textContent = `${modes[mode].name} · ${n}인 출발`
     drawArts(root)

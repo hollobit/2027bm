@@ -401,3 +401,104 @@
 #homePerk {
   margin: 6px 1px;
 }
+.model-card,
+#modelPreview {
+  margin: 10px 0;
+  padding: 12px 14px;
+  border: 1px solid #c0d9ff;
+  border-radius: 16px;
+  background: linear-gradient(118deg, #ecf7ff, #eef1ff);
+  font-size: 13px;
+  line-height: 1.6;
+  color: #204679;
+  overflow-wrap: anywhere;
+}
+.model-caption,
+.model-pair > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.model-caption strong {
+  font-size: 15px;
+}
+.model-card b,
+#modelPreview b,
+.model-card a {
+  color: #174eb7;
+}
+.model-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 15px;
+  margin: 7px 0;
+}
+.model-pair meter {
+  width: 100%;
+  height: 11px;
+  accent-color: #1a71ec;
+}
+.model-pair meter::-webkit-meter-bar {
+  background: #cedef7;
+  border: none;
+}
+.model-pair meter::-webkit-meter-optimum-value {
+  background: #2266ef;
+  border-radius: 10px;
+}
+.model-pair > div:first-child meter::-webkit-meter-optimum-value {
+  background: #00988f;
+}
+.model-card .model-links,
+#modelPreview small {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+}
+.model-card details {
+  padding: 0;
+  margin: 8px 0 0;
+  background: none;
+  border: 0;
+}
+.model-card summary {
+  color: #174eb7;
+  font-weight: 800;
+}
+.model-card table {
+  width: 100%;
+  font-size: 12px;
+  text-align: right;
+  border-collapse: collapse;
+  background: white;
+}
+.model-card th:first-child {
+  text-align: left;
+}
+.model-card th,
+.model-card td {
+  padding: 4px 3px;
+}
+.model-card tr.selected {
+  color: #1548b6;
+  background: #d6e8ff;
+  font-weight: 850;
+}
+.model-card details p {
+  font-size: 13px;
+  margin: 8px 0;
+}
+@media (max-width: 440px) {
+  .model-card {
+    padding: 10px;
+    font-size: 12px;
+  }
+  .model-pair {
+    gap: 8px;
+  }
+  .model-card table {
+    font-size: 11px;
+  }
+}

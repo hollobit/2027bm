@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test year.test.mjs exchange.test.mjs season.test.mjs voyage.test.mjs universe.test.mjs origins.test.mjs sound.test.mjs society.test.mjs",
+    "test": "node --test year.test.mjs exchange.test.mjs season.test.mjs voyage.test.mjs universe.test.mjs origins.test.mjs sound.test.mjs society.test.mjs foundation.test.mjs",
     "build": "node build.mjs",
     "start": "python3 -m http.server 8000 --bind 127.0.0.1",
     "art": "node render-art.mjs",

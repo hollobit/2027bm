@@ -57,6 +57,27 @@ AI 없이 같은 예산과 100시간으로 100건을 완료한다고 가정합�
 - 모든 모드에서 월말에 AI 안전성이나 사회적 신뢰가 0이 되면 공동 패배합니다. 생존은 위기가 잦은 12개월을 버티고, 협력은 연말에 두 지표가 각각 50 이상이어야 성공합니다. 무한 모드는 원하는 달에 메뉴에서 결산합니다.
 - 직업 8종에는 각기 다른 출발 조건과 6월 선택이 있습니다. 여섯 경쟁자는 세계 상황에 맞춰 투자 비중을 조정합니다. 거래와 황금카드로 전략을 바꿀 수 있습니다. 한 번에 카드 3장까지 보유하며 한 달에 한 장을 씁니다.
 
+## 파운데이션 모델 개발
+
+**모드 · 직업 · 국가**에서 소속을 선택하고 **8개 지역 시작 조건과 성장 규칙**을 펼쳐 보세요. 개발사 수는 미래섬 사업에 참여하는 가상 기업 수이며, 자체 개발 역량은 게임용 100점 척도입니다. 아래 링크는 실제 개발 사례입니다. 기업 수와 점수는 플레이 균형을 위해 정했습니다.
+
+| 국가·지역 | 참여 개발사 | 초기 역량 | 실제 개발 사례 |
+| --- | ---: | ---: | --- |
+| 미국 | 6곳 | 92 | [OpenAI GPT-4](https://openai.com/index/gpt-4-research/), [Meta Llama 3](https://ai.meta.com/blog/meta-llama-3/) |
+| 중국 | 5곳 | 89 | [Alibaba Qwen](https://www.alibabagroup.com/en-US/ai-governance/qwen), [DeepSeek V3](https://github.com/deepseek-ai/DeepSeek-V3) |
+| 한국 | 4곳 | 74 | [네이버 HyperCLOVA X](https://www.navercorp.com/en/tech/hyperclovax), [LG AI연구원 EXAONE 4.5](https://arxiv.org/abs/2604.08644) |
+| 일본 | 3곳 | 64 | [NTT tsuzumi 2](https://group.ntt/en/ir/library/annual/pdf/integrated_report_26e_p.pdf#page=66), [Rakuten AI 7B의 Mistral 기반 지속학습](https://global.rakuten.com/corp/news/press/2024/0321_01.html) |
+| 유럽연합 | 4곳 | 79 | [Mistral AI의 Mistral Large 3](https://mistral.ai/news/mistral-3/) |
+| 대만 | 2곳 | 52 | [MediaTek Research의 Mistral 기반 현지화 모델 Breeze-7B](https://huggingface.co/MediaTek-Research/Breeze-7B-Base-v1_0) |
+| 사우디아라비아 | 1곳 | 55 | [HUMAIN ALLaM 34B](https://www.spa.gov.sa/en/N2385004), [정부 기관 SDAIA의 ALLaM](https://www.spa.gov.sa/en/N2169386) |
+| 인도 | 3곳 | 60 | [Krutrim AI Labs의 Krutrim-1](https://huggingface.co/krutrim-ai-labs/Krutrim-1-instruct) |
+
+AI 모델 투자 비중을 20% 이상으로 맞추면 매월 연구 1점을 얻습니다. 이때 컴퓨팅 인프라 15% 이상, 전력·에너지 10% 이상, 다른 국가·지역 한 곳 이상과 우호도 2 이상을 충족하면 조건별로 1점을 더 얻습니다. 연구 1점당 역량이 1점 오르고 10점마다 개발사 한 곳이 합류합니다. 최대 역량은 100점, 개발사는 최대 8곳입니다. 같은 지역을 선택한 참가자도 각자의 투자로 별도로 성장합니다.
+
+AI 모델 분야의 월 수익률에 개발사당 0.15%p와 역량 1점당 0.01%p를 합쳐 소수 첫째 자리로 반올림한 값을 더합니다. 연구 성과는 다음 달 수익률부터 적용됩니다. 이달 공공사업에는 개발사 3곳당 무료 AI 이용권 사업에 지원 1점, 역량 40점당 AI 업무 혁신에 지원 1점을 더합니다. 지원은 사업 성장 계산에 쓰이며 AX는 정상 완료 건수로 평가합니다.
+
+이전 버전에서 저장한 여정은 과거 결산을 유지하고 다음 시장 정산부터 연구를 누적합니다. **투자 전략**에서 연구 증가량을 미리 보고 **투자 순위**에서 경쟁자의 개발 현황을 비교할 수 있습니다.
+
 ## 근거와 표현
 
 [전종홍의 AI 2027 전망 대시보드](https://hollobit.github.io/AI2027/)의 전망을 창작 시나리오로 각색했습니다. 장소, 사건, 국제 소식마다 관련 전망 번호와 링크를 제공합니다. 전망 수치와 불확도는 원문의 추정입니다. 등장인물과 구체적인 국가 간 사건, 수익률, 사고 빈도, 보너스는 게임을 위해 설정했습니다.
