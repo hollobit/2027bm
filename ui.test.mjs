@@ -9,12 +9,14 @@ log.on('jsdomError', (e) => {
   errors.push(e)
   console.error(e.message, e.cause?.stack?.slice(-500))
 })
-function load(save) {
+function load(save, setup) {
   const d = new JSDOM(source, {
     url: 'https://localhost/',
     virtualConsole: log,
+    pretendToBeVisual: true,
     runScripts: 'dangerously',
     beforeParse(w) {
+      setup?.(w)
       if (save) w.localStorage.setItem('future-island-2027.v1', save)
       w.matchMedia = () => ({ matches: true })
       w.requestAnimationFrame = () => 1
@@ -51,12 +53,80 @@ function load(save) {
   })
   return d.window
 }
-let page = load(),
+let page,
   el = (s) => page.document.querySelector(s),
   click = (s) => {
     assert.ok(el(s), s)
     el(s).click()
   }
+// Test the startup path without a sound device. A blocked resume can stay
+// pending indefinitely, so the gesture must make a fresh attempt.
+function audioPage(blocked, muted = false) {
+  return load(null, (w) => {
+    if (muted) w.localStorage.setItem('future-island-sound.v1', '{"music":0,"effects":0.6}')
+    w.notes = 0
+    const param = {
+      setValueAtTime() {},
+      linearRampToValueAtTime() {},
+      exponentialRampToValueAtTime() {},
+      setTargetAtTime() {},
+    }
+    w.AudioContext = class {
+      state = blocked ? 'suspended' : 'running'
+      sampleRate = 44100
+      currentTime = 0
+      createGain() {
+        return { gain: param, connect() {} }
+      }
+      createDynamicsCompressor() {
+        return { threshold: {}, ratio: {}, attack: {}, release: {}, connect() {} }
+      }
+      createBuffer(_, n) {
+        return { getChannelData: () => new Float32Array(n) }
+      }
+      createOscillator() {
+        return {
+          frequency: param,
+          connect() {},
+          start() {
+            w.notes++
+          },
+          stop() {},
+        }
+      }
+      async resume() {
+        if (blocked) {
+          blocked = false
+          return new Promise(() => {})
+        }
+        this.state = 'running'
+        this.onstatechange()
+      }
+    }
+  })
+}
+page = audioPage(false)
+assert.ok(page.notes > 0, 'play notes without a click when autoplay is allowed')
+assert.ok(el('#startMusic').hidden)
+page.close()
+page = audioPage(true)
+assert.equal(page.notes, 0)
+assert.ok(!el('#startMusic').hidden)
+click('#startMusic')
+await Promise.resolve()
+assert.ok(page.notes > 0)
+assert.ok(el('#startMusic').hidden)
+assert.match(el('#sound').getAttribute('aria-label'), /재생 중/)
+page.close()
+page = audioPage(false, true)
+assert.equal(page.notes, 0)
+assert.ok(el('#startMusic').hidden)
+click('#sound')
+assert.equal(page.notes, 0)
+assert.equal(el('#music').value, '0')
+page.close()
+console.log('PASS autoplay, gesture after pending resume, saved music mute')
+page = load()
 click('#sound')
 click('[data-do="quiet"]')
 assert.equal(el('#music').value, '0')

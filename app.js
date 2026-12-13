@@ -55,7 +55,11 @@ function drawArts(root = document) {
     el.append(canvas)
   })
 }
-const sound = createSound()
+let audioState = 'paused'
+const sound = createSound((state) => {
+  audioState = state
+  showAudioState()
+})
 const audioKey = 'future-island-sound.v1'
 const mix = { music: 0.35, effects: 0.6 }
 try {
@@ -64,11 +68,25 @@ try {
     if (Number.isFinite(saved?.[key]) && saved[key] >= 0 && saved[key] <= 1) mix[key] = saved[key]
   }
 } catch {}
+function showAudioState() {
+  const running = audioState === 'running'
+  const active = running && (mix.music || mix.effects)
+  const status =
+    audioState === 'unsupported'
+      ? '이 브라우저에서는 소리를 지원하지 않습니다.'
+      : !mix.music
+        ? '배경음악 꺼짐'
+        : running
+          ? '배경음악 재생 중'
+          : '배경음악 재생 대기 중'
+  $('#startMusic').hidden = !mix.music || audioState !== 'paused' || document.hidden
+  $('#sound').innerHTML = svg(active ? 'on' : 'volume')
+  $('#sound').setAttribute('aria-label', '소리 설정 · ' + status)
+  if ($('#musicStatus')) $('#musicStatus').textContent = status
+}
 function setMix(save = true) {
-  sound.configure({ ...mix })
-  const enabled = mix.music > 0 || mix.effects > 0
-  $('#sound').innerHTML = svg(enabled ? 'on' : 'volume')
-  $('#sound').setAttribute('aria-label', enabled ? '배경음악과 효과음 설정' : '소리 설정 · 음소거 중')
+  sound.configure(mix)
+  showAudioState()
   if (save) {
     try {
       localStorage.setItem(audioKey, JSON.stringify(mix))
@@ -79,6 +97,7 @@ setMix(false)
 function activateAudio() {
   if (mix.music || mix.effects) void sound.unlock()
 }
+if (mix.music) activateAudio()
 document.addEventListener('click', activateAudio, true)
 document.addEventListener(
   'keydown',
@@ -98,7 +117,7 @@ function soundSettings() {
   modal(
     '미래섬 라디오',
     '소리 설정',
-    '<p>분기마다 조금씩 달라지는 섬의 연주와 게임 효과음의 크기를 각각 정하세요.</p>' +
+    '<p id="musicStatus" role="status"></p>' +
       knobs
         .map(
           ([key, name, icon]) =>

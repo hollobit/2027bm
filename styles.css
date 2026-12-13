@@ -185,6 +185,29 @@ nav,
   margin-left: 12px;
   color: var(--muted);
 }
+#startMusic {
+  top: calc(var(--pad) + 80px);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 9px 17px;
+  color: #1546ac;
+  font-size: 14px;
+  white-space: nowrap;
+}
+#startMusic span {
+  margin-right: 4px;
+  color: #2064ea;
+}
+@media (max-width: 900px), (max-height: 620px) {
+  #startMusic {
+    top: 80px;
+  }
+}
+@media (max-width: 550px) {
+  #startMusic {
+    top: 124px;
+  }
+}
 .progress,
 .allocation {
   display: flex;

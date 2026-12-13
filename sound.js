@@ -34,7 +34,7 @@ const jingles = {
   finish: [0.124, 0.62, [62, 66, 69, 74, 0, 78, 81, 83, 0, 85, 86]],
 }
 
-export function createSound() {
+export function createSound(onState = () => {}) {
   let ctx, musicBus, fxBus, shaker, timer
   let music = 0.35,
     effects = 0.6,
@@ -43,6 +43,7 @@ export function createSound() {
     next = 0,
     disposed = false
   const doc = globalThis.document
+  doc?.addEventListener('visibilitychange', visibility)
 
   // All oscillators have finite envelopes. The time constant of the
   // bus gain also smooths slider changes while a note is still sounding.
@@ -136,20 +137,23 @@ export function createSound() {
     const now = ctx.currentTime
     musicBus.gain.setTargetAtTime(music * 0.67, now, 0.036)
     fxBus.gain.setTargetAtTime(effects * 0.82, now, 0.018)
-    if (doc?.hidden) {
-      ctx.suspend().catch(() => {})
-    } else if (music > 0) {
+    const running = ctx.state === 'running' && !doc?.hidden
+    if (running && music > 0) {
       schedule()
       timer = setInterval(schedule, 95)
     }
+    onState(running ? 'running' : 'paused')
   }
 
   async function unlock() {
     if (disposed || doc?.hidden) return false
     const Audio = globalThis.AudioContext || globalThis.webkitAudioContext
-    if (!Audio) return false
+    if (!Audio) {
+      onState('unsupported')
+      return false
+    }
     try {
-      if (!ctx) {
+      if (!ctx || ctx.state === 'closed') {
         ctx = new Audio()
         musicBus = ctx.createGain()
         fxBus = ctx.createGain()
@@ -171,20 +175,28 @@ export function createSound() {
           data[i] = (r - last) * Math.exp((-6 * i) / data.length)
           last = r
         }
-        doc?.addEventListener('visibilitychange', visibility)
+        ctx.onstatechange = update
       }
-      if (ctx.state !== 'running') await ctx.resume()
+      if (ctx.state !== 'running') {
+        // Autoplay can leave resume() pending until a trusted gesture.
+        // Expose the prompt now and allow another resume() on that gesture.
+        onState('paused')
+        await ctx.resume()
+      }
       if (disposed || doc?.hidden) return false
       if (timer === undefined) update()
       return ctx.state === 'running'
     } catch {
+      if (!disposed && ctx?.state !== 'running') onState('paused')
       return false
     }
   }
 
   function visibility() {
-    if (doc?.hidden) update()
-    else unlock()
+    if (doc?.hidden) {
+      update()
+      if (ctx?.state === 'running') ctx.suspend().catch(() => {})
+    } else if (music || (ctx && effects)) void unlock()
   }
 
   function play(name, step = 0) {
@@ -225,6 +237,7 @@ export function createSound() {
       disposed = true
       stopTimer()
       doc?.removeEventListener('visibilitychange', visibility)
+      if (ctx) ctx.onstatechange = null
       if (ctx && ctx.state !== 'closed') ctx.close().catch(() => {})
     },
   }
