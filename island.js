@@ -1,6 +1,8 @@
 import { paint } from './lagoon.js'
 import { charm } from './charms.js'
 import { tiles } from './year.js'
+import { earth, night, drone } from './scenery.js'
+import { sectors } from './exchange.js'
 
 const colors = {
   blue: ['#edfaff', '#a4ddff', '#4099eb'],
@@ -55,7 +57,9 @@ export function camera(w, h, yaw = 0.54, zoom = 1, overhead = false) {
 
 // Orthographic solids. Construct a horizontal rounded face in world space,
 // then join its visible silhouette to the lower face for the shaded sides.
-export function scenery(c, cam, owned = [], active = -1) {
+export function scenery(c, cam, owned = [], active = -1, scene = {}, cached = false) {
+  const levels = scene.levels || [0, 0, 0, 0, 0, 0]
+  const dark = night(scene)
   const { unit: u, ox, oy, a, b, k, v } = cam
   const { grad, oval, line, path, local, box, blob, radial } = paint(c)
   c.save()
@@ -203,38 +207,114 @@ export function scenery(c, cam, owned = [], active = -1) {
     oval(X, T, r, r * k, top)
   }
   const pearl = ['#b6dbff', '#fff', '#f0f8ff', '#79a6dc']
-  function tower(x, z, W, H, blue) {
+  const glass = [
+    ['#634ddc', '#c594ff', '#7c5cf1', '#4d3997'],
+    ['#00877f', '#49e2ca', '#25b99c', '#006973'],
+    ['#097aba', '#5ee2f4', '#258de3', '#1957b9'],
+    ['#2043aa', '#48aff9', '#336bda', '#14389a'],
+    ['#dd671e', '#ffe962', '#ffa923', '#ca6219'],
+    ['#e04650', '#ff9b83', '#ff6352', '#b62855'],
+  ]
+  function tower(x, z, W, H, sector) {
+    const level = levels[sector]
+    W += level * 0.028
+    H += level * 0.175
     const [X, Y] = P(x, z, 0.22)
-    const sea = blue
-      ? ['#1260c4', '#29bddf', '#338dec', '#174cbc']
-      : ['#1d91cc', '#51deda', '#3cbbc7', '#1b83a9']
+    // Keep the back road and its labels readable as the skyline grows.
+    // Shorten a tower only when it would cross a label in this projection.
+    const roofRadius = (W + 0.06) * 0.64
+    for (let i = 0; i < 24; i++) {
+      const [tx, ty] = P(...cell(i), 0.18)
+      if (Math.abs(X - tx) > roofRadius + 0.353 || ty > Y) continue
+      const cap = (P(x, z, 0.375)[1] - ty - 0.268 - k * roofRadius) / v
+      H = Math.max(0.35 + level * 0.085, Math.min(H, cap))
+    }
+    const sea = glass[sector]
     add(x, z, () => {
       oval(X + 0.09, Y + 0.04, W * 0.93, W * 0.44, '#23694438')
       const count = Math.round(H / 0.2)
 
       for (let j = 0; j < count; j++) {
         const h = 0.3 + (j * H) / count
-        slab(x, z, h, W + 0.03, W + 0.03, 0.065, 0.1, '#e2f6ff', pearl)
-        slab(x, z, h + H / count - 0.051, W, W, H / count - 0.045, 0.095, '#82e2f5', sea)
+        const width = sector === 0 ? W * (1 - (0.26 * j) / count) : W
+        const bend = sector === 3 ? Math.sin(j * 1.2) * 0.059 : 0
+        if (sector === 1) {
+          cyl(x, z, h - 0.065, W * 0.57, 0.066, pearl, '#e2f6ff')
+          cyl(x, z, h, W * 0.53, H / count - 0.046, sea, '#94fff5')
+        } else {
+          slab(x + bend, z, h, width + 0.03, width + 0.03, 0.065, 0.1, '#e2f6ff', pearl)
+          slab(x + bend, z, h + H / count - 0.051, width, width, H / count - 0.045, 0.095, '#82e2f5', sea)
+        }
+        if (dark || level >= 2) {
+          const [L, T] = P(x, z, h + H / count - 0.085)
+          for (let i = -2; i <= 2; i++) {
+            const y = T + 0.48 * k * W + 0.04 * Math.cos(i)
+            box(L + i * W * 0.16 - 0.023, y, 0.049, 0.04, 0.006, dark ? '#fff7a1' : '#d7ffffcc')
+          }
+        }
       }
-      slab(x, z, H + 0.37, W + 0.065, W + 0.065, 0.11, 0.11, '#ffffff', pearl)
-      slab(x, z, H + 0.385, W * 0.73, W * 0.73, 0.027, 0.063, '#92d4ed', '#5aaaf9')
-      if (H > 1.1) {
+      if (sector === 1 || sector === 0) {
+        const r = W * (sector === 1 ? 0.59 : 0.49)
+        cyl(x, z, H + 0.26, r, 0.115, pearl, 'white')
+        cyl(x, z, H + 0.375, r * 0.76, 0.02, sea, sea[1])
+      } else {
+        slab(x, z, H + 0.37, W + 0.065, W + 0.065, 0.11, 0.11, '#ffffff', pearl)
+        slab(x, z, H + 0.385, W * 0.73, W * 0.73, 0.027, 0.063, '#92d4ed', '#5aaaf9')
+      }
+      if (sector === 2) {
+        plane(x, z, H + 0.389, () => {
+          for (let j = -1; j <= 1; j++)
+            box(-W * 0.33, j * W * 0.22 - W * 0.06, W * 0.66, W * 0.12, 0.022, '#317cb1')
+        })
+      }
+      if (sector === 5) {
+        for (const dx of [-0.18, 0.18]) {
+          cyl(x + dx, z - 0.17, H + 0.35, 0.068, 0.14, pearl, '#f2f8ff')
+          cyl(x + dx, z - 0.17, H + 0.49, 0.068, 0.038, sea, '#ad3555')
+        }
+      }
+      if (level >= 1) {
+        const [lx, ly] = P(x, z, H + 0.5)
+        if (level === 3) oval(lx, ly, 0.42, 0.42, radial(lx, ly, 0.42, '#fffe94', '#fffbc100'))
+        oval(lx, ly, 0.18, 0.18, '#fcffff', 0, sectors[sector].color, 0.021)
+        local(lx, ly, 0.01, () => charm(c, sectors[sector].icon, 0, 0, 28))
+        for (let j = 0; j < level; j++)
+          oval(lx + 0.075 * (j - (level - 1) / 2), ly + 0.17, 0.032, 0.032, '#ffcf32', 0, '#fff', 0.012)
+      } else if (H > 0.82) {
         slab(x, z, H + 0.45, W * 0.47, W * 0.47, 0.075, 0.05, '#fff', pearl)
-        line('#598ace', 0.026, P(x, z, H + 0.45), P(x, z, H + 0.75))
-        blob(...P(x, z, H + 0.75), 0.048, '#fff9aa', '#ff7a61', '#e53726')
+        line('#598ace', 0.026, P(x, z, H + 0.45), P(x, z, H + 0.66))
+        blob(...P(x, z, H + 0.66), 0.048, '#fff9aa', '#ff7a61', '#e53726')
       }
     })
   }
   ;[
-    [0.58, -1.38, 0.63, 0.83],
-    [1.27, -0.74, 0.6, 1.17],
-    [1.44, 0.02, 0.58, 0.8],
-    [-0.24, -1.52, 0.57, 1.21],
-    [-0.94, -1.23, 0.51, 0.87],
-    [1.36, 0.83, 0.49, 0.52],
-    [-1.45, -0.75, 0.58, 0.53],
-  ].forEach((args, i) => tower(...args, i % 2))
+    [0.64, -1.46, 0.48, 0.48, 2],
+    [1.32, -0.8, 0.52, 0.73, 3],
+    [1.5, -0.04, 0.53, 0.71, 1],
+    [-0.24, -1.52, 0.55, 0.9, 0],
+    [-1.0, -1.23, 0.47, 0.71, 2],
+    [1.36, 0.82, 0.51, 0.34, 5],
+    [-1.52, -0.69, 0.53, 0.38, 4],
+  ].forEach((args) => tower(...args))
+  if (levels[4] > 0) {
+    for (let i = 0; i < levels[4]; i++) {
+      const x = -1.09 + 0.33 * i,
+        z = 1.36
+      add(x, z, () => {
+        slab(x, z, 0.36, 0.29, 0.39, 0.105, 0.03, '#274884', pearl, '#e8ffff')
+        plane(x, z, 0.37, () => {
+          for (let x = -1; x <= 1; x++)
+            for (let z = -1; z <= 1; z++)
+              box(x * 0.082 - 0.034, z * 0.11 - 0.048, 0.069, 0.096, 0.012, '#3ca8f8')
+        })
+      })
+    }
+  }
+  if (levels[1] === 3)
+    plane(0, 0, 0.24, () => {
+      oval(0, 0, 2.16, 2.16, null, 0, '#aafff8', 0.08)
+      oval(0, 0, 2.23, 2.23, null, 0, '#ffffff', 0.02)
+    })
   function tree(x, z, r, pink) {
     const [X, Y] = P(x, z, 0.22)
     add(x, z, () => {
@@ -244,13 +324,25 @@ export function scenery(c, cam, owned = [], active = -1) {
         X,
         Y - r * 1.8,
         r,
-        ...(pink ? ['#fff3ea', '#ff8eac', '#cb4075'] : ['#eaff87', '#66cf39', '#008664']),
+        ...(scene.month === 12
+          ? ['#fff', '#c4faff', '#3d9d9b']
+          : [10, 11].includes(scene.month)
+            ? ['#fff1aa', '#ff9756', '#b93526']
+            : pink
+              ? ['#fff3ea', '#ff8eac', '#cb4075']
+              : ['#eaff87', '#66cf39', '#008664']),
       )
       blob(
         X + r * 0.51,
         Y - r * 1.31,
         r * 0.55,
-        ...(pink ? ['#ffdbeb', '#fa76a1', '#c84c7b'] : ['#bfef55', '#41c75b', '#0e795a']),
+        ...(scene.month === 12
+          ? ['#fff', '#c4faff', '#3d9d9b']
+          : [10, 11].includes(scene.month)
+            ? ['#ffdd88', '#e98242', '#be431b']
+            : pink
+              ? ['#ffdbeb', '#fa76a1', '#c84c7b']
+              : ['#bfef55', '#41c75b', '#0e795a']),
       )
     })
   }
@@ -259,7 +351,8 @@ export function scenery(c, cam, owned = [], active = -1) {
       r = i % 2 ? 1.61 : 2.25
     const x = r * Math.cos(t),
       z = r * Math.sin(t)
-    if (Math.max(Math.abs(x), Math.abs(z)) < 2.04) tree(x, z, 0.108 + (i % 4) * 0.031, i % 5 === 0)
+    if (Math.max(Math.abs(x), Math.abs(z)) < 2.04)
+      tree(x, z, 0.108 + (i % 4) * 0.031, i % ([3, 4].includes(scene.month) ? 2 : 5) === 0)
   }
   for (const [x, z, r] of [
     [-1.45, 0.75, 0.4],
@@ -296,16 +389,40 @@ export function scenery(c, cam, owned = [], active = -1) {
       cyl(0, 0, 0.48, 0.95, 0.09, pearl, '#f7fbff')
       const [X, Y] = P(0, 0, 0.58)
       oval(X + 0.04, Y, 0.7, 0.27, '#99bbda77')
-      local(X, Y, 0.01, () => bot(c))
+      oval(X, Y, 0.79, 0.79 * k, '#d5f6ff', 0, '#8cd8ff', 0.033)
+      oval(X, Y, 0.65, 0.65 * k, '#77c4ff', 0, '#fbfeff', 0.038)
     },
     0.43,
   )
   queue.sort((x, y) => x.depth - y.depth).forEach((o) => o.draw())
+  if (levels[1] === 3) {
+    const cy = -0.21 * v,
+      r = 2.17
+    c.beginPath()
+    c.ellipse(0, cy, r, r * k, 0, 0, pi)
+    c.ellipse(0, cy, r, r, 0, pi, 2 * pi)
+    path(radial(0, cy, r, '#b8ffff00', '#85ffff00', '#85ffff00', '#8efffb47'), '#aaffffae', 0.022)
+    c.setLineDash([0.035, 0.102])
+    c.beginPath()
+    c.ellipse(0, cy, r - 0.067, r - 0.067, 0, pi, 2 * pi)
+    path(null, '#fcffffad', 0.021)
+  }
   c.restore()
+  if (!cached) orbit(c, cam, 0)
+}
+
+export function orbit(c, cam, t, focus = false) {
+  earth(c, cam, t, focus)
+  const { local, oval } = paint(c)
+  const x = cam.ox + cam.unit * 0.7,
+    y = cam.oy + cam.unit * (cam.k * 0.75 - 0.46 * cam.v)
+  oval(x, y, cam.unit * 0.295, cam.unit * 0.11, '#224d9b40')
+  local(x, y - cam.unit * 0.019 * (1 + Math.sin(t * 3)), cam.unit * 0.0059, () => bot(c, t))
+  drone(c, cam, t)
 }
 
 // Central guide robot, a camera-facing articulated figurine.
-function bot(c) {
+function bot(c, t) {
   const { grad, oval, box, blob, line, local } = paint(c)
   const shell = () => grad(-30, -90, 66, 66, '#fff', '#f2faff', '#a6c7f4')
   const blue = grad(-16, -110, 28, 83, '#69f5ff', '#258bfd', '#1643c4')
@@ -320,7 +437,7 @@ function bot(c) {
         box(-12, -17, 24, 48, 12, shell(), '#608ed7', 1.3)
         oval(0, 18, 12, 9, blue)
       },
-      x === 1 ? -2.4 : 0.48,
+      x === 1 ? -2.4 + Math.sin(t * 3.6) * 0.25 : 0.48,
     )
   }
   box(-37, -66, 74, 61, 25, shell(), '#649ae0', 2)
@@ -350,7 +467,7 @@ function bot(c) {
       c.strokeStyle = '#7cffff'
       c.stroke()
     },
-    -0.09,
+    -0.09 + Math.sin(t * 2.1) * 0.072,
   )
 }
 export function pilot(c, x, y, s) {
@@ -400,4 +517,48 @@ export function pawn(c, cam, index, t, hop = 0) {
     path('#ff5139', 'white', 3.5)
   })
   c.restore()
+}
+
+const tokenColors = ['#ed4d37', '#165be2', '#00866c', '#8737c2', '#df477b', '#895027']
+export function party(c, cam, positions, active, pos, t, hop) {
+  if (positions.length < 2) return pawn(c, cam, pos, t, hop)
+  const { oval, local } = paint(c)
+  const grouped = new Map()
+  positions.forEach((tile, i) => {
+    if (i === active) return
+    if (!grouped.has(tile)) grouped.set(tile, [])
+    grouped.get(tile).push(i)
+  })
+  function badge(i, x, y, r) {
+    local(x, y, r / 12, () => {
+      oval(0, 0, 12, 12, tokenColors[i], 0, 'white', 2)
+      c.font = 'bold 16px sans-serif'
+      c.fillStyle = '#fff'
+      c.textAlign = 'center'
+      c.textBaseline = 'middle'
+      c.fillText(String(i + 1), 0, 0)
+    })
+  }
+  const u = cam.unit
+  pawn(c, cam, pos, t, hop)
+  for (const [tile, group] of grouped) {
+    const [x, y] = cam.project(...cell(tile), 0.23)
+    group.forEach((i, j) => {
+      const n = Math.min(3, group.length - Math.floor(j / 3) * 3)
+      const here = tile === pos % 24
+      const dx = (group.length === 1 ? -0.27 : ((j % 3) - (n - 1) / 2) * 0.32) * u
+      const dy = (here ? 0.23 + Math.floor(j / 3) * 0.33 : -0.145 + Math.floor(j / 3) * 0.29) * u
+      oval(x + dx, y + dy + 0.061 * u, 0.15 * u, 0.085 * u, '#29529677')
+      badge(i, x + dx, y + dy, Math.max(6.1, u * 0.146))
+    })
+  }
+  const tile = Math.floor(pos)
+  const [x, y] = cam.project(...cell(tile), 0.23),
+    [X, Y] = cam.project(...cell(tile + 1), 0.23)
+  badge(
+    active,
+    x + (X - x) * (pos - tile) + 0.28 * u,
+    y + (Y - y) * (pos - tile) - u * (hop + 0.74),
+    Math.max(7, u * 0.15),
+  )
 }

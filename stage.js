@@ -1,6 +1,7 @@
-import { flyover, burst } from './effects.js'
+import { flyover, burst, spectacle } from './effects.js'
 import { coast, glitter, paint } from './lagoon.js'
-import { camera, scenery, pawn } from './island.js'
+import { camera, scenery, orbit, party } from './island.js'
+import { globeFrame, sky, weather } from './scenery.js'
 const pi = Math.PI
 const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 const pipLocations = [[], [4], [0, 8], [0, 4, 8], [0, 2, 6, 8], [0, 2, 4, 6, 8], [0, 2, 3, 5, 6, 8]]
@@ -60,7 +61,7 @@ function dice(c, n, p, w, h) {
   })
 }
 
-export function stage(canvas, select) {
+export function stage(canvas, select, onGlobe) {
   const initialAngle = () => (canvas.clientWidth < 540 ? 0.26 : 0.54)
   let w,
     h,
@@ -76,7 +77,20 @@ export function stage(canvas, select) {
     hop = 0,
     die = null,
     down = null
-  let flash
+  let flash,
+    effectStart = -Infinity
+  let scene = {
+    levels: [0, 0, 0, 0, 0, 0],
+    month: 1,
+    year: 2027,
+    mood: 'normal',
+    positions: [],
+    active: 0,
+  }
+  function hit(x, y) {
+    const globe = globeFrame(cam)
+    return onGlobe && Math.hypot(x - globe.x, y - globe.y) <= globe.radius * 1.08 ? -2 : cam.hit(x, y)
+  }
   const c = canvas.getContext('2d'),
     sea = document.createElement('canvas'),
     land = document.createElement('canvas')
@@ -86,11 +100,16 @@ export function stage(canvas, select) {
     return ctx
   }
   function render(time = performance.now()) {
+    const t = reduced.matches ? 0 : time / 1000
     c.drawImage(sea, 0, 0, w, h)
+    sky(c, w, h, scene)
     glitter(c, w, h, reduced.matches ? 0 : time / 1000)
     flyover(c, w, h, reduced.matches ? 0 : time / 1000)
     c.drawImage(land, 0, 0, w, h)
-    pawn(c, cam, pos, reduced.matches ? 0 : time / 1000, hop)
+    orbit(c, cam, t, hover === -2)
+    party(c, cam, scene.positions, scene.active, pos, t, hop)
+    weather(c, w, h, t, scene)
+    if (!reduced.matches) spectacle(c, w, h, (time - effectStart) / 1000, scene.mood)
     if (flash) burst(c, cam, flash.index, (time - flash.time) / 1050, flash.item)
     if (die) dice(c, die.n, die.p, w, h)
   }
@@ -98,7 +117,7 @@ export function stage(canvas, select) {
     cam = camera(w, h, angle, zoom, top)
     const g = surface(land)
     g.clearRect(0, 0, w, h)
-    scenery(g, cam, owned, hover)
+    scenery(g, cam, owned, hover, scene, true)
     render()
   }
   function fit() {
@@ -151,22 +170,23 @@ export function stage(canvas, select) {
         refresh()
       }
     } else if (e.pointerType === 'mouse') {
-      const next = cam.hit(e.clientX, e.clientY)
+      const next = hit(e.clientX, e.clientY)
       if (next !== hover) {
         hover = next
-        canvas.style.cursor = hover < 0 ? 'grab' : 'pointer'
+        canvas.style.cursor = hover === -1 ? 'grab' : 'pointer'
         refresh()
       }
     }
   }
   canvas.onpointerup = (e) => {
     if (!down || e.pointerId !== down.id) return
-    const index = cam.hit(e.clientX, e.clientY),
+    const index = hit(e.clientX, e.clientY),
       click = !down.moved
     down = null
     hover = -1
     refresh()
     if (click && index >= 0) select(index)
+    else if (click && index === -2) onGlobe?.()
   }
   canvas.onpointercancel = () => {
     down = null
@@ -196,6 +216,11 @@ export function stage(canvas, select) {
     })
   }
   return {
+    climate(next) {
+      if (next.mood && next.mood !== scene.mood) effectStart = performance.now()
+      scene = { ...scene, ...next }
+      refresh()
+    },
     reward(item) {
       if (!reduced.matches) flash = { item, index: pos, time: performance.now() }
     },

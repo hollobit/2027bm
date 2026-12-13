@@ -9,6 +9,7 @@ import { charm } from './charms.js'
 import { tiles } from './year.js'
 import { sectors } from './exchange.js'
 import { globe } from './show.js'
+import { cinematic } from './cinema.js'
 
 const { createCanvas, GlobalFonts } = await import(
   process.env.ISLAND_CANVAS ? pathToFileURL(process.env.ISLAND_CANVAS).href : '@napi-rs/canvas'
@@ -62,6 +63,19 @@ function panorama(c) {
 }
 await render('future-island-4K', 1280, 720, 3, panorama)
 await render('preview', 1280, 720, 1, panorama)
+await render('specials', 1300, 2250, 1, (c) => {
+  // Include the two public service incidents and both endings.
+  const image = createCanvas(1300, 500)
+  const variants = [[3, 4], [0, 1], [5, 2], [4, 2], [3, 5, 1, 0], [0, 5], [1, 0], [0], [0]]
+  let i = 0
+  for (const [tier, sectors] of variants.entries()) {
+    for (const sector of sectors) {
+      cinematic(image, tier, sector, true)()
+      c.drawImage(image, (i % 2) * 650, Math.floor(i / 2) * 250, 650, 250)
+      i++
+    }
+  }
+})
 await render('places', 1320, 1000, 2, (c) => {
   tiles.forEach((_, i) => {
     c.save()

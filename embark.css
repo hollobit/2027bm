@@ -1,0 +1,403 @@
+#sheet:has(.embark) {
+  width: min(828px, 95vw);
+  max-height: 94dvh;
+  padding-bottom: 10px;
+}
+#sheet:has(.embark) .modal-head {
+  padding: 9px 0 2px;
+}
+.embark {
+  --bay: #174ec4;
+  --mist: #d4e5f7;
+  display: grid;
+  grid-template-columns: minmax(184px, 28%) minmax(0, 1fr);
+  gap: 14px 23px;
+  font-size: 14px;
+}
+.embark [hidden] {
+  display: none !important;
+}
+.embark h3 {
+  margin: 10px 0;
+}
+.trip-options,
+.role-options,
+#seatList {
+  display: grid;
+  gap: 6px;
+}
+.embark button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 0;
+  min-height: 36px;
+  background: #fff;
+  border: 1.5px solid var(--mist);
+  border-radius: 13px;
+  box-shadow: 0 2px 0 #d8e6f5;
+  letter-spacing: -0.03em;
+}
+.embark button:hover {
+  border-color: #518bea;
+}
+.embark button[aria-pressed='true'] {
+  background: linear-gradient(#307afa, #1857d0);
+  color: white;
+  border-color: #2166df;
+  box-shadow: 0 2px #1148b1;
+}
+.trip-options button {
+  justify-content: flex-start;
+  gap: 7px;
+  padding: 4px 10px;
+}
+.trip-options .art {
+  width: 30px;
+  height: 30px;
+}
+.trip-options small {
+  font-size: 11px;
+  margin-left: auto;
+  opacity: 0.87;
+}
+#voyageInfo {
+  font-size: 13px;
+  color: #36577e;
+  margin: 13px 2px 0;
+}
+#party {
+  margin-top: 8px;
+}
+.seat-count,
+.role-head {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.seat-count strong,
+.role-head h3 {
+  margin-right: auto;
+}
+.seat-count button {
+  flex: 0 1 46px;
+  font-size: 13px;
+  min-height: 33px;
+}
+#seatList {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-block: 8px;
+}
+#seatList button {
+  padding: 4px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+#shuffleRole {
+  border: none;
+  background: none;
+  box-shadow: none;
+  color: var(--bay);
+  font-size: 13px;
+}
+#shuffleRole .art {
+  width: 23px;
+  height: 23px;
+  transform: rotate(-11deg);
+}
+.role-options {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.role-options button {
+  position: relative;
+  padding: 5px 3px 8px;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.role-options .art {
+  width: 37px;
+  height: 37px;
+}
+.role-options small:not(:empty) {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  border-radius: 20px;
+  padding: 3px 5px;
+  background: #e2efff;
+  color: #164da8;
+  font-size: 11px;
+}
+.role-options button[aria-pressed='true'] small {
+  background: #ffda48;
+  color: #583300;
+}
+.embark #seatTip {
+  margin: 9px 0 0;
+}
+.boarding-pass {
+  display: grid;
+  grid-template-columns: 28% minmax(0, 1fr);
+  overflow: hidden;
+  position: relative;
+  margin-top: 14px;
+  color: var(--ink);
+  background: white;
+  border-radius: 18px;
+  box-shadow:
+    0 3px 0 #bbd5ef,
+    0 7px 18px #15429c13,
+    inset 0 0 0 1.5px var(--mist);
+}
+.boarding-pass::before,
+.boarding-pass::after {
+  content: '';
+  position: absolute;
+  left: 28%;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #f6fbff;
+  transform: translateX(-50%);
+  box-shadow: inset 0 0 0 1.5px #cde0f9;
+}
+.boarding-pass::before {
+  top: -11px;
+}
+.boarding-pass::after {
+  bottom: -11px;
+}
+.boarding-stub {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 5px;
+  align-items: center;
+  padding: 12px 8px;
+  text-align: center;
+  background:
+    radial-gradient(ellipse 85% 34% at 50% 16%, #87faff87, transparent),
+    repeating-radial-gradient(ellipse 135% 48% at 120% 110%, transparent 0 9px, #ffffff15 10px 11px),
+    linear-gradient(160deg, #05a8dc, #1955c8 78%);
+  color: white;
+  border-right: 2px dashed #bfe4f5;
+  overflow-wrap: anywhere;
+}
+.boarding-stub .art {
+  width: min(100%, 82px);
+  height: auto;
+  transform: rotate(-8deg);
+  filter: drop-shadow(0 6px 5px #0c308a44);
+}
+.boarding-stub strong {
+  font-size: 17px;
+  letter-spacing: -0.04em;
+}
+.boarding-stub span:not(.art) {
+  font-size: 12px;
+}
+.boarding-stub b {
+  display: block;
+  font-size: 14px;
+  color: #ffeb91;
+}
+.boarding-stub i {
+  font: bold 10px/1.5 monospace;
+  letter-spacing: 0.12em;
+  color: #ceefff;
+}
+.boarding-terms {
+  padding: 14px 16px;
+}
+.boarding-terms p {
+  font-weight: 650;
+  color: var(--ink);
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.boarding-terms dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  margin: 10px 0;
+  font-size: 13px;
+  line-height: 1.45;
+  gap: 5px 8px;
+}
+.boarding-terms dt {
+  font-weight: 850;
+  color: #1364cb;
+}
+.boarding-terms dt:nth-of-type(2) {
+  color: #c54139;
+}
+.boarding-terms dt:last-of-type {
+  color: #00766e;
+}
+.boarding-terms dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: #3f5875;
+}
+.boarding-stats {
+  display: flex;
+  gap: 4px;
+  border-top: 1px solid var(--mist);
+  padding-top: 9px;
+  color: #577190;
+  font-size: 12px;
+}
+.boarding-stats b {
+  margin-right: 7px;
+  color: var(--ink);
+}
+.embark footer {
+  grid-column: 1/-1;
+  display: grid;
+  grid-template-columns: 28% 1fr;
+  gap: 12px;
+  padding: 8px 0 10px;
+  position: sticky;
+  bottom: -1px;
+  background: #f6fbff;
+  box-shadow: 0 -8px 10px #f6fbffde;
+  z-index: 1;
+}
+#depart {
+  min-height: 49px;
+  font-size: 17px;
+  font-weight: 950;
+  color: #522d03;
+  background: linear-gradient(#ffed86, #ffbf19);
+  border: 1px solid #febc1c;
+  box-shadow:
+    0 4px 0 #dc8715,
+    inset 0 2px white;
+}
+@media (max-width: 750px) {
+  #sheet:has(.embark) {
+    padding-inline: 15px;
+  }
+  .embark {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .trip-options {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .trip-options button {
+    flex-direction: column;
+    justify-content: center;
+    padding: 6px 1px;
+    gap: 2px;
+    font-size: 13px;
+  }
+  .trip-options small {
+    margin-left: 0;
+  }
+  .trip-options .art {
+    display: none;
+  }
+  .trip-options [data-mode='multi'],
+  .trip-options [data-mode='coop'] {
+    background-color: #e7f6ff;
+  }
+  .trip-options [data-mode='multi'] {
+    grid-column: span 2;
+  }
+  #voyageInfo {
+    margin: 10px 0 0;
+  }
+  .role-options button {
+    font-size: 12px;
+  }
+  .boarding-terms {
+    padding: 12px;
+  }
+  .boarding-stub strong {
+    font-size: 15px;
+  }
+  .boarding-terms p,
+  .boarding-terms dl {
+    font-size: 12px;
+  }
+  .embark footer {
+    gap: 8px;
+  }
+  #depart {
+    font-size: 15px;
+  }
+}
+@media (max-height: 440px) {
+  .embark footer {
+    position: static;
+  }
+}
+@media (max-width: 430px) {
+  #sheet:has(.embark) {
+    padding-inline: 11px;
+  }
+  .embark {
+    font-size: 13px;
+  }
+  .embark h3 {
+    font-size: 15px;
+    margin: 6px 0;
+  }
+  .seat-count button {
+    flex-basis: 34px;
+    font-size: 12px;
+  }
+  .seat-count {
+    gap: 3px;
+  }
+  .seat-count strong {
+    font-size: 12px;
+  }
+  #seatList {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .boarding-stub {
+    padding: 10px 4px;
+  }
+  .boarding-stub i {
+    letter-spacing: 0.04em;
+  }
+  .boarding-stats {
+    font-size: 11px;
+    gap: 3px;
+  }
+  .boarding-stats b {
+    margin-right: 3px;
+  }
+  .boarding-terms dl {
+    gap: 4px;
+  }
+  .boarding-stub strong {
+    font-size: 14px;
+  }
+}
+.home-select {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 14px;
+  font-weight: 850;
+}
+#homeRegion {
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+  color: var(--bay);
+  background: white;
+  border: 2px solid #bed9f5;
+  padding: 8px;
+  border-radius: 12px;
+  max-width: 75%;
+}
+#homePerk {
+  margin: 6px 1px;
+}

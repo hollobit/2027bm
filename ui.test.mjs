@@ -17,7 +17,7 @@ function load(save, setup) {
     runScripts: 'dangerously',
     beforeParse(w) {
       setup?.(w)
-      if (save) w.localStorage.setItem('future-island-2027.v1', save)
+      if (save) w.localStorage.setItem('future-island-2027.v2', save)
       w.matchMedia = () => ({ matches: true })
       w.requestAnimationFrame = () => 1
       w.cancelAnimationFrame = () => {}
@@ -150,32 +150,113 @@ for (let i = 0; i < 6; i++) {
   click('[data-do="atlas' + ((i + 1) % 6) + '"]')
 }
 click('#close')
+const state = () => JSON.parse(page.localStorage.getItem('future-island-2027.v2'))
+click('#begin')
+click('[data-role="4"]')
+el('#homeRegion').value = '4'
+el('#homeRegion').dispatchEvent(new page.Event('change'))
+assert.match(el('#homePerk').textContent, /보안/)
+click('#depart')
+click('#close')
+assert.equal(state().players[0].home, 4)
+click('#player')
+assert.match(el('#body').textContent, /AI Transformation/)
+assert.equal(page.document.querySelectorAll('.ax-line').length, 2)
+assert.match(el('#body').textContent, /재작업/)
+click('#close')
+click('#date')
+assert.match(el('#body').textContent, /유럽연합 산업 대사/)
+click('#close')
+click('#world')
+click('[data-do="envoy"]')
+click('[data-do="send2"]')
+assert.equal(state().players[0].relations[2], 1)
+click('#close')
+click('#desk')
+click('[data-do="accept"]')
+assert.equal(state().players[0].deals, 1)
+click('#close')
 click('#invest')
-el('#s5').value = 100
-el('#s5').dispatchEvent(new page.Event('input'))
+el('#s1').value = 65
+el('#s1').dispatchEvent(new page.Event('input'))
 click('[data-do="apply"]')
+assert.equal(state().players[0].weights[1], 65)
 for (let i = 1; i <= 12; i++) {
   if (el('dialog').open) click('#close')
   click('#roll')
   await new Promise((r) => setTimeout(r, 10))
   if (i === 1) {
-    let save = page.localStorage.getItem('future-island-2027.v1')
+    let save = page.localStorage.getItem('future-island-2027.v2')
     page.close()
     page = load(save)
     click('#roll')
   }
   assert.ok(el('dialog').open)
+  if (i === 3 || i === 9) {
+    assert.equal(state().phase, 'alert')
+    assert.match(el('#title').textContent, /AI 해킹|AI 안전 사고/)
+    assert.match(el('#body').textContent, /월 복구율/)
+  }
+  if (state().phase === 'alert') {
+    assert.ok(el('#film'))
+    click('[data-do^="respond"]:not([disabled])')
+  }
+  assert.equal(state().phase, 'news')
+  if (i === 1 || i === 3) {
+    el('#policy').value = i === 1 ? '6' : '5'
+    el('#policy').dispatchEvent(new page.Event('change'))
+    assert.match(el('#program').textContent, i === 1 ? /정상 완료/ : /월 복구율/)
+  }
   click('[data-do^="pick"]:not([disabled])')
+  if (i === 1) {
+    const a = state().log[0].reports[0]
+    assert.equal(a.program.i, 6)
+    assert.equal(a.ax.processed - a.ax.rework, a.ax.completed)
+  }
+  if (i === 3) assert.ok(state().players[0].city.unserved > 0)
   click('[data-do^="pick"]:not([disabled])')
+  if (i === 6) {
+    assert.equal(state().phase, 'episode')
+    click('[data-do^="pick"]:not([disabled])')
+  }
 }
 assert.ok(el('[data-do="download"]'))
+assert.match(el('#body').textContent, /AI Transformation/)
+assert.match(el('#body').textContent, /누적 피해/)
 click('[data-do="ranks"]')
 assert.equal(page.document.querySelectorAll('article .rankrow').length, 7)
 click('#close')
 click('#roll')
 click('[data-do="restart"]')
 click('[data-do="new"]')
+click('[data-mode="multi"]')
+click('[data-count="3"]')
+click('[data-seat="2"]')
+click('[data-role="5"]')
+el('#homeRegion').value = '2'
+el('#homeRegion').dispatchEvent(new page.Event('change'))
+click('#depart')
+click('#close')
 assert.match(el('#roll').textContent, /주사위/)
+assert.equal(state().players[2].role, 5)
+assert.deepEqual(
+  state().players.map((p) => p.home),
+  [2, 0, 2],
+)
+for (let i = 0; i < 3; i++) {
+  click('#roll')
+  await new Promise((r) => setTimeout(r, 10))
+  assert.equal(state().log.length, Number(i === 2))
+  click('[data-do="proceed"]')
+}
+for (let i = 0; i < 3; i++) {
+  assert.equal(state().seat, i)
+  click('[data-do^="pick"]:not([disabled])')
+  click('[data-do^="pick"]:not([disabled])')
+  click('[data-do="proceed"]')
+}
+assert.equal(state().turn, 2)
+assert.equal(state().seat, 0)
 assert.equal(errors.length, 0)
 console.log('PASS 12 months, reload at first news, rank, ending, restart, canvas and DOM handlers')
 page.close()

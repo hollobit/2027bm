@@ -1,24 +1,86 @@
+import {
+  services,
+  damage,
+  served,
+  penalty,
+  productivity,
+  recoveryRate,
+  recoveryMonths,
+  plan,
+  civicScore,
+  publicRank,
+  civicEnding,
+} from './society.js'
+
 import { createSound } from './sound.js'
 import { panelArt, sectorFor } from './show.js'
 import { tiles, bonus, summary } from './year.js'
-import { sectors, rank, worldImpact, quarter } from './exchange.js'
-import { begin, check, advance, options, decide, allocate } from './season.js'
+import { sectors } from './exchange.js'
+import { allocate } from './season.js'
 import { charm } from './charms.js'
 import { pilot } from './island.js'
 import { stage } from './stage.js'
+import { modes, embark } from './embark.js'
+import { cinematic } from './cinema.js'
+import { roles } from './origins.js'
+import { countries, indicators, partnerSectors, homeEffects } from './universe.js'
+import { homeGoal, assignHome } from './voyage.js'
+import {
+  active,
+  newRun,
+  validRun,
+  upgrade,
+  lock,
+  respond,
+  choicesFor,
+  pick,
+  standings,
+  year,
+  month,
+  bulletin,
+  playerName,
+  offer,
+  accept,
+  cards,
+  useCard,
+  envoy,
+  forecastMonth,
+  epilogues,
+} from './voyage.js'
 const $ = (s) => document.querySelector(s)
-const key = 'future-island-2027.v1'
-let game = begin(),
+const key = 'future-island-2027.v2'
+let game = newRun('speed', undefined, undefined, [2]),
   busy = false,
-  timeout
+  timeout,
+  clock,
+  stopMovie,
+  badges = []
 try {
   const saved = JSON.parse(localStorage.getItem(key))
-  if (check(saved)) game = saved
+  const old = JSON.parse(localStorage.getItem('future-island-2027.v1'))
+  if (validRun(saved)) game = saved
+  else if (old?.market?.history?.length) game = upgrade(old) ?? game
+  const list = JSON.parse(localStorage.getItem('island-badges'))
+  if (Array.isArray(list)) badges = list.filter((x) => typeof x === 'string')
 } catch {}
 const dialog = $('#sheet')
-const board = stage($('#island'), (i) => {
-  if (!busy) place(i)
-})
+const board = stage(
+  $('#island'),
+  (i) => {
+    if (!busy) place(i)
+  },
+  () => {
+    if (!busy) worldNews()
+  },
+)
+const reduced = matchMedia('(prefers-reduced-motion: reduce)')
+const me = () => active(game)
+const role = () => roles[me().role]
+const who = () => playerName(game, game.seat)
+const date = () => year(game) + '년 ' + month(game) + '월'
+const latest = () => game.log.at(-1)
+const report = () => latest()?.reports[game.seat]
+const multiplayer = () => game.players.length > 1
 const money = (x, d = 2) => x.toLocaleString('ko-KR', { maximumFractionDigits: d })
 const sign = (x) => (x > 0 ? '+' : '') + money(x)
 const tone = (x) => (x > 0 ? 'up' : x < 0 ? 'down' : '')
@@ -93,6 +155,7 @@ function setMix(save = true) {
     } catch {}
   }
 }
+sound.setMood(game.turn === 1 ? 'intro' : 'normal')
 setMix(false)
 function activateAudio() {
   if (mix.music || mix.effects) void sound.unlock()
@@ -186,45 +249,118 @@ function toast(t) {
   $('#toast').className = 'show'
   timeout = setTimeout(() => ($('#toast').className = ''), 2500)
 }
+
 let storage = true
-function commit(next) {
-  game = next
+function save() {
   try {
     localStorage.setItem(key, JSON.stringify(game))
     storage = true
   } catch {
-    if (storage) toast('저장 공간을 쓸 수 없어 이 창에서만 진행됩니다.')
+    if (storage) toast('저장 공간 부족으로 이번 창에서만 진행됩니다.')
     storage = false
   }
 }
-const currentWorld = () =>
-  game.step === 'news' || game.step === 'choice' ? game.market.history.at(-1).world : quarter(game.market)
-function leaderboard(detail = false) {
-  return rank(game.market)
+function commit() {
+  save()
+  render()
+}
+
+function axInfo(city) {
+  const ax = productivity(city)
+  const scale = Math.max(160, ax.processed)
+  const row = (label, n, redo = 0) =>
+    `<div class="ax-line"><span>${label}</span><span class="ax-track"><i style="width:${(100 * n) / scale}%"></i><i style="width:${(100 * redo) / scale}%"></i></span><b>${n}건</b></div>`
+  return `<div class="ax-report"><div class="fund-line"><b>AX · AI Transformation</b><strong>+${ax.completed - 100}%</strong></div>
+ 같은 예산과 100시간으로 정상 완료한 업무
+ ${row('AI 도입 전', 100)}${row('AI 활용', ax.completed, ax.rework)}
+ <p>총 ${ax.processed}건 − <span class="redo">재작업 ${ax.rework}건</span> = 정상 완료 <b>${ax.completed}건</b></p>
+ <p class="small">무료 이용권과 전환 교육은 처리량을 늘리고 안전·권리는 재작업을 줄입니다. 현재 AX로 다른 공공사업의 예산 효과가 ${money(ax.gain / 2)}% 커집니다.${ax.completed > 200 ? ' 기본사회 평가에는 최대 100% 향상까지 반영합니다.' : ''}</p></div>`
+}
+const civicRows = () => publicRank(game, standings(game, false))
+function coverageGrid(p) {
+  return `<div class="coverage">${services.map(([name, , icon], i) => `<span>${art(icon)}${name}<b>${served(p.city)[i]}%</b></span>`).join('')}</div>`
+}
+function recoveryInfo(p = me()) {
+  const c = p.city,
+    n = c.outage.reduce((a, b) => a + b, 0) * 10
+  return `<div class="recovery ${n ? 'damaged' : ''}"><b>${n ? '복구 중 · 서비스 중단 ' + n + '명' : '서비스 정상'}</b> · 매월 잔여 피해 ${recoveryRate(c)}% 복구
+ ${n ? '<br>현재 속도로 ' + recoveryMonths(c) + '개월 후 완전 복구' : ''}
+ <br>누적 피해 ${c.unserved}인·월 · ${c.monthsDown}개월 중단 · 감점 ${money(penalty(c))}점</div>`
+}
+function civicPanel() {
+  const p = me(),
+    c = p.city
+  modal(
+    who() + ' · ' + date(),
+    'AI 기본사회 ' + civicScore(p, game.mode) + '점',
+    `<p>앞의 다섯 지표는 대상 주민 1,000명 중 서비스를 받는 비율입니다. 복원력과 AX는 복구 능력과 업무 생산성입니다. 가장 낮은 분야부터 개선해 보세요.</p>
+ ${coverageGrid(p)}${axInfo(p.city)}${recoveryInfo(p)}
+ <p>사고 발생 시 보안 투자와 안전·권리가 초기 피해를 줄입니다. 지역 복구센터와 AX에 투자하면 복구 속도가 빨라집니다. 월 복구율은 기본 15%에 복원력의 70%와 AX의 15%를 더한 값입니다. 소수점은 버립니다. 한 명이 한 달간 이용하지 못하면 1인·월입니다.</p>
+ <div class="note">기본사회 지수 = 일곱 지표 평균의 70% + 최저 지표의 30%. ${game.mode === 'world' ? '세계 패권에서는 이 값의 80%에 우호도 합계 × 0.5점을 더합니다. ' : ''}누적 피해 100인·월마다 1점씩, 최대 15점을 뺍니다. 복구 후에도 감점은 남습니다.</div>
+ <h3>공공사업 · 누적 ${money(c.spent)}만 원</h3>
+ ${services.map(([name, title, icon, help, ids], i) => `<details><summary>${title} · ${c.counts[i]}회</summary><p>${help}. 연관 산업은 ${ids.map((j) => short[j]).join('·')}입니다.</p></details>`).join('')}
+ ${btn('objectives', '승리 조건과 직업 목표')}${btn('profile', '내 직업과 생활비')}${primary('ranks', '다른 지역과 비교')}`,
+    'globe',
+  )
+}
+function programPicker() {
+  const p = me(),
+    city = p.city
+  const r = plan(p, report().profit, game.world)
+  const preview = { ...city, coverage: r.coverage }
+  const next = served(preview)
+  return `<div class="policy-box">
+ <div class="fund-line"><b>이달의 공공사업</b> ${r.budget}만 원</div>
+ <label>예산을 쓸 곳 <select id="policy">${services.map(([name, title], i) => `<option value="${i}" ${i === r.i ? 'selected' : ''}>${title} · ${served(city)[i]}%</option>`).join('')}</select></label>
+ <p>${services[r.i][0]} <b>${served(city)[r.i]}% → ${next[r.i]}%</b> · 다음 달 ${['기술 +2', '사회 신뢰 +2', '실업 −3', '안전 +3', '전력 부족 −3', '안전 +2 · 사회 신뢰 +1', '기술 +2 · 실업 −1'][r.i]}</p>
+ ${r.i === 6 ? axInfo(preview) : [0, 2, 3].includes(r.i) ? `<p>AX 생산성 +${productivity(city).gain}% → +${productivity(preview).gain}%</p>` : ''}${r.i === 5 ? `<p>월 복구율 ${recoveryRate(city)}% → ${recoveryRate(preview)}%${recoveryMonths(city) ? ' · 복구 예상 ' + recoveryMonths(city) + ' → ' + recoveryMonths(preview) + '개월' : ''}</p>` : ''}
+ <label class="extra"><input type="checkbox" id="extraFund" ${city.extra ? 'checked' : ''} ${p.life.cash < 40 ? 'disabled' : ''}>생활비 40만 원 추가 기부</label>
+ <details><summary>기본 지원 60만 원 + 수익 연계 지원 ${r.grant}만 원</summary>
+ <p>이번 달 투자 이익의 30%를 시에서 최대 100만 원까지 지원합니다. 투자 계좌에서 차감하지 않습니다. 연관 산업 비중과 개인 역량도 보급 속도에 영향을 줍니다. 상황이 나빠지거나 보장률이 65% 이상이면 유지 부담으로 보장률이 떨어질 수 있습니다.</p>
+ ${coverageGrid(p)}</details></div>`
+}
+function bindPolicy() {
+  const p = me()
+  $('#policy').onchange = (e) => {
+    p.city.policy = Number(e.target.value)
+    refreshPolicy('#policy')
+  }
+  $('#extraFund').onchange = (e) => {
+    p.city.extra = e.target.checked
+    refreshPolicy('#extraFund')
+  }
+  function refreshPolicy(focus) {
+    save()
+    $('#program').innerHTML = programPicker()
+    drawArts($('#program'))
+    bindPolicy()
+    $('#decisions').innerHTML = decisionButtons()
+    $(focus).focus({ preventScroll: true })
+  }
+}
+function decisionButtons() {
+  const r = latest()
+  return r.incident
+    ? '<h3>사업 확정과 사고 대응</h3>' + showOptions()
+    : primary('pick', '사업 확정 · ' + tiles[me().life.pos].name + ' 이동')
+}
+
+function leaderboard(detail = false, finance = false) {
+  let rows = finance ? standings(game, false) : civicRows()
+  if (!detail && rows.length > 7)
+    rows = rows.filter((r, i) => i < 6 || r.mine || (i === 6 && rows.slice(0, 6).some((x) => x.mine)))
+  return rows
     .map(
-      (r) =>
-        '<span class="rankrow ' +
-        (r.index ? '' : 'mine') +
-        '"><span class="place">' +
-        r.place +
-        '</span>' +
-        art(r.index ? sectors[r.index - 1].icon : 'me') +
-        '<span><b>' +
-        r.name +
-        '</b><small>' +
-        (detail ? r.strategy : r.index ? short[r.index - 1] : '내 투자') +
-        '</small></span><span class="number">' +
-        money(r.balance, detail ? 2 : 0) +
-        '<small class="' +
-        tone(r.gain) +
-        '">' +
-        sign(r.gain) +
-        '%</small></span></span>',
+      (
+        r,
+      ) => `<span class="rankrow ${r.mine ? 'mine' : ''}"><span class="place">${r.place}</span>${art(r.icon)}
+ <span><b>${r.name}</b>${detail ? `<small>${r.strategy}</small>` : ''}</span>
+ <span class="number">${finance ? money(r.balance) : r.score + '점'}<small>${finance ? sign(r.gain) + '%' : detail ? '최저 · ' + services[r.weak][0] + ' ' + r.floor + '%' : ''}</small></span></span>`,
     )
     .join('')
 }
 function stats() {
-  const l = game.life
+  const l = me().life
   return (
     '<span class="stat">' +
     art('coin') +
@@ -257,53 +393,128 @@ function stats() {
       .join('')
   )
 }
+
+function mood() {
+  if (game.phase === 'alert')
+    return [2, 5].includes(game.pending.event.tier)
+      ? 'innovation'
+      : game.pending.event.tier >= 3
+        ? 'crisis'
+        : 'normal'
+  if (game.phase === 'end') return game.lost ? 'loss' : 'win'
+  if (game.phase === 'news') return report().profit < 0 ? 'loss' : 'success'
+  return game.phase === 'ready' && game.turn === 1 ? 'intro' : 'normal'
+}
+function goalLabel() {
+  return (
+    { world: '기본사회·외교', survival: '12개월 생존', coop: '안전·신뢰 50', endless: '기본사회 성장' }[
+      game.mode
+    ] || '기본사회 1위'
+  )
+}
+function countryEffect(delta) {
+  const c = countries[me().home]
+  if (!c) return ''
+  const rates = delta ?? homeEffects(me().home, bulletin(game).kind, game.world.tension)
+  return (
+    c.flag +
+    ' ' +
+    c.name +
+    ' · ' +
+    short[c.sector] +
+    ' 우호도 +' +
+    me().relations[me().home] +
+    '%p · ' +
+    rates
+      .map((v, i) => (v ? short[i] + ' ' + sign(v) + '%p' : ''))
+      .filter(Boolean)
+      .join('')
+  )
+}
+function objectives() {
+  const p = me(),
+    c = countries[p.home],
+    row = civicRows().find((r) => r.mine)
+  const met = epilogues(game)[game.seat].goalMet
+  const mode = modes[game.mode]
+  modal(
+    modes[game.mode].name +
+      ' · ' +
+      game.turn +
+      (game.mode === 'endless' ? '' : ' / ' + mode.months) +
+      '개월',
+    goalLabel(),
+    `<p>${mode.description}</p><div class="summary">${who()} · 기본사회 ${row.score}점 · ${row.place}위 · 우호도 ${row.influence}점</div>
+ ${coverageGrid(p)}${btn('player', 'AX·복원력과 점수 계산 보기')}<h3>공동 생존 조건</h3><p>매달 결산 후 AI 안전성과 사회적 신뢰가 모두 0보다 높아야 합니다.</p>
+ <div class="note">AI 안전성 ${game.world.safety} / 100 · 사회적 신뢰 ${game.world.trust} / 100</div>
+ <h3>${role().name} · ${met ? '목표 달성' : '직업 목표'}</h3><p>${role().goal}</p>
+ ${c ? `<h3>${c.flag} ${c.name} 산업 대사 · ${homeGoal(p) ? '달성' : '추가 도전'}</h3><p>${short[c.sector]} 시설 ${p.levels[c.sector]} / 2단계 · ${short[partnerSectors[p.home]]} 시설 ${p.levels[partnerSectors[p.home]]} / 1단계 · 자국 우호도 ${p.relations[p.home]} / 3</p><div class="note">${countryEffect()}</div>` : ''}
+ <p class="small">직업 목표와 산업 대사 배지는 최종 결산 시 획득합니다. 기본사회 순위와 별개입니다.</p>
+ <div class="split">${btn('profile', '내 직업', 'tab')}${btn('envoy', '외교', 'tab')}${btn('log', '여정 기록', 'tab')}</div>${primary('back', '돌아가기')}`,
+    'flag',
+  )
+}
 function render() {
-  const { life: l, step } = game
-  sound.setQuarter(Math.ceil(l.month / 3))
-  const world = currentWorld()
-  $('#date').title = '올해의 기록'
+  const p = me(),
+    m = month(game),
+    w = bulletin(game),
+    style = mood()
+  sound.setQuarter(Math.ceil(m / 3))
+  sound.setMood(style)
   $('#date').innerHTML =
-    '<strong>2027년 <em>' +
-    l.month +
-    '월</em></strong><small>' +
-    Math.ceil(l.month / 3) +
-    '분기</small><span class="progress">' +
-    Array.from(
-      { length: 12 },
-      (_, i) =>
-        '<i class="' +
-        (step === 'end' || i + 1 < l.month ? 'done' : i + 1 === l.month ? 'now' : '') +
-        '"></i>',
-    ).join('') +
-    '</span>'
+    `<strong>${year(game)}년 <em>${m}월</em></strong><small>${modes[game.mode].name}</small><span class="progress">${Array.from({ length: 12 }, (_, i) => `<i class="${i < m - 1 || (game.phase === 'end' && i === m - 1) ? 'done' : i === m - 1 ? 'now' : ''}"></i>`).join('')}</span>`
+  $('#date').insertAdjacentHTML(
+    'beforeend',
+    '<span class="objective">목표 · ' + goalLabel() + ' ›</span>',
+  )
   $('#ranks').innerHTML =
-    '<span class="section-title">' +
-    art('medal') +
-    '투자 순위<small class="unit">만 원</small>' +
-    svg('arrow') +
-    '</span>' +
-    leaderboard()
+    `<span class="section-title">${art('medal')}기본사회 순위${svg('arrow')}</span>` + leaderboard()
   $('#player').innerHTML =
-    '<span class="section-title">' + art('me') + '나의 인생' + svg('arrow') + '</span>' + stats()
+    `<span class="section-title">${art(role().icon)}${multiplayer() ? who() + ' ' : ''}${role().name}${svg('arrow')}</span>` +
+    coverageGrid(p)
   $('#world').innerHTML =
-    art('globe') +
-    '<span><small>' +
-    Math.ceil(l.month / 3) +
-    '분기 · 국제 ' +
-    world.kind +
-    '</small>' +
-    world.title +
-    '</span>' +
-    svg('arrow')
+    `${art('globe')}<span><small>안전 ${game.world.safety} · 신뢰 ${game.world.trust} · 외교</small>${w.title}</span>${svg('arrow')}`
+  $('#desk').innerHTML = `${art('gift')}<span>황금카드 ${p.cards.length} · 거래</span>`
+  $('#player .section-title').insertAdjacentHTML('afterbegin', countries[p.home]?.flag ?? '')
+  $('#begin').hidden = game.turn !== 1 || game.phase !== 'ready' || game.chosen
   $('#roll strong').textContent = busy
     ? '이동 중…'
-    : { ready: '주사위 굴리기', news: '시장 소식', choice: '선택 이어가기', end: '연말 결산' }[step]
-  $('#invest').disabled = busy
-  $('#roll').disabled = busy
+    : (multiplayer() ? who() + ' ' : '') +
+      {
+        ready: '주사위 굴리기',
+        alert: '특별 속보',
+        news: '시장 소식',
+        choice: '나의 선택',
+        episode: '직업 이야기',
+        end: '최종 결산',
+      }[game.phase]
+  for (const b of ['invest', 'roll', 'desk', 'begin']) $('#' + b).disabled = busy
   drawArts()
-  board.set(l)
+  board.set(p.life)
+  board.climate({
+    levels: p.levels,
+    month: m,
+    year: year(game),
+    mood: style === 'intro' ? 'normal' : style,
+    positions: game.players.map((h) => h.life.pos),
+    active: game.seat,
+  })
 }
+function clearScene() {
+  stopMovie?.()
+  stopMovie = null
+  clearInterval(clock)
+  dialog.classList.remove('movie', 'urgent')
+}
+function movie(tier, sector) {
+  dialog.classList.add('movie')
+  stopMovie = cinematic($('#film'), tier, sector, reduced.matches)
+}
+dialog.addEventListener('close', () => {
+  if (!dialog.open) clearScene()
+})
 function modal(tag, title, html, icon) {
+  clearScene()
   $('#tag').textContent = tag
   $('#body').innerHTML =
     '<div class="lead">' + (icon ? art(icon) : '') + '<h2 id="title">' + title + '</h2></div>' + html
@@ -327,10 +538,6 @@ const rates = (changes, unit = '%') =>
   '</div>'
 const forecast = (f) =>
   '<div class="note">' + f.text + '<br>원문 추정 ' + f.p + '% (±' + f.unc + '%p) · ' + link(f) + '</div>'
-const impact = () =>
-  '<p class="small">같은 비중으로 국제 효과 없이 투자했을 때와 비교하면 내 계좌 차이는 <b>' +
-  sign(worldImpact(game.market)) +
-  '만 원</b>입니다.</p>'
 const worldBox = (w) =>
   '<h3>' +
   w.title +
@@ -341,32 +548,124 @@ const worldBox = (w) =>
   '<p class="small">세 달 동안 매월 수익률에 더하는 게임 효과 · ' +
   link(w) +
   '</p>'
+
 function worldNews() {
+  const w = bulletin(game),
+    p = me()
   modal(
-    '국제 ' + currentWorld().kind,
-    '2027년 ' + Math.ceil(game.life.month / 3) + '분기',
-    worldBox(currentWorld()) + impact() + primary('invest', '투자 전략 보기'),
+    '세계 관측소 · ' + date(),
+    '세계 지표와 외교',
+    `<div class="gauges">${indicators.map(([k, label, hint]) => `<details><summary>${label}<b>${game.world[k]}</b><meter min="0" max="100" value="${game.world[k]}"></meter></summary>${hint}</details>`).join('')}</div>
+ <p class="small">각 지표를 누르면 산업에 미치는 영향을 볼 수 있어요. 안전이나 신뢰가 0이 되면 모두 패배합니다.</p>
+ ${btn('envoy', '국가·지역별 협력 제안 · 우호도 ' + p.relations.reduce((a, b) => a + b, 0) + '점')}
+ ${worldBox(w)}${impact()}${primary('invest', '투자 전략 보기')}`,
     'globe',
   )
   panelArt('world')
 }
-function openWeights() {
-  const locked = game.step !== 'ready'
-  const w = currentWorld()
-  let weights = game.market.weights.slice()
+function impact() {
+  return `<p class="small">같은 비중과 개인 보너스로 분기 국제 효과만 뺀 계좌와 비교한 차이 &nbsp; <b>${sign(me().balance - me().baseline)}만 원</b></p>`
+}
+function diplomacy(free = false) {
+  if (me().home === undefined && game.phase === 'ready') {
+    modal(
+      '이전 여정 이어하기',
+      '소속 국가·지역을 선택하세요',
+      '<p>선택한 지역의 우호도 2로 출발합니다. 이 여정 동안 지역은 유지됩니다.</p>' +
+        countries
+          .map((c, i) => btn('home' + i, c.flag + ' ' + c.name + ' · ' + short[c.sector]))
+          .join(''),
+      'flag',
+    )
+    return
+  }
+  const p = me(),
+    price = game.mode === 'world' ? 35 : 60,
+    competitive = game.world.tension >= 50 || bulletin(game).kind === '경쟁'
+  modal(
+    '세계 외교 · 생활비 ' + money(p.life.cash) + '만 원',
+    free ? '국제 협력권 사용' : '외교 사절단',
+    `<p>${free ? '비용 없이 한 지역의 우호도를 2 올립니다.' : '매월 한 곳과 협력해 우호도를 1 높입니다. 비용은 ' + price + '만 원입니다.'} 단계마다 해당 분야 월 수익률에 가산됩니다.</p>
+ ${p.used.envoy !== undefined && !free ? '<div class="note">이달 협력 지역 · ' + countries[p.used.envoy].name + '</div>' : ''}
+ ${countries.map((c, i) => `<button data-do="${free ? 'free' : 'send'}${i}" class="option" ${game.phase !== 'ready' || p.relations[i] === 5 || (!free && (p.used.envoy !== undefined || p.life.cash < price)) ? 'disabled' : ''}>${c.flag} ${c.name} · ${p.relations[i]} / 5<small>${c.detail}<br>${short[c.sector]} +${c.bonus}%p / 단계 ${competitive && !free ? ' · ' + countries[c.rival].name + ' 우호도 −1' : ''}</small></button>`).join('')}${btn('world', '세계 지표 보기')}`,
+    'globe',
+  )
+}
+function desk() {
+  const p = me(),
+    { terms, bot } = offer(game)
+  modal(
+    who() + ' · ' + date(),
+    '황금카드와 거래',
+    `<p>한 달에 카드 한 장과 거래 한 건을 쓸 수 있어요. 홀수 달에 한 장씩, 최대 세 장까지 받습니다.</p>
+ ${p.used.card !== undefined ? '<div class="note">사용한 카드 · ' + cards[p.used.card][0] + '</div>' : ''}
+ ${p.used.card === 1 && game.phase === 'ready' ? '<div class="note">' + forecastMonth(game).title + rates(forecastMonth(game).changes) + '세계 지표와 특별 속보 적용 전입니다.</div>' : ''}
+ ${p.cards.map((i) => `<button class="option gold" data-do="card${i}" ${p.used.card !== undefined || (i === 8 ? game.phase !== 'news' : game.phase !== 'ready') ? 'disabled' : ''}>${art(cards[i][1])} ${cards[i][0]}<small>${cards[i][2]}</small></button>`).join('') || '<p>다음 지급일까지 빈 가방입니다.</p>'}
+ <h3>${sectors[bot].rival}의 제안 · ${terms[0]}</h3><p>${terms[1]}</p>
+ ${p.alliance !== null ? '동맹 중 · ' + sectors[p.alliance].rival + (game.phase === 'ready' ? btn('break', '동맹 종료', 'tab') : '') : ''}
+ ${game.phase === 'ready' && !p.used.deal && p.life.cash >= terms[2] ? primary('accept', '거래 수락하기') : '<p class="note">' + (p.used.deal ? '이번 달 거래 완료' : game.phase === 'ready' ? '생활비 부족' : '다음 달에 거래할 수 있어요.') + '</p>'}
+ ${btn('envoy', '외교 사절단 보내기')}${btn('book', '황금카드 9종 보기')}`,
+    'gift',
+  )
+}
+function cardMenu(i) {
+  if (i === 8) return openWeights(true)
+  if (i === 5) return diplomacy(true)
+  const select = [0, 3, 6].includes(i)
+  modal(
+    '한 달에 한 장',
+    cards[i][0],
+    '<p>' +
+      cards[i][2] +
+      '</p>' +
+      (select
+        ? sectors
+            .map((s, j) =>
+              btn(
+                'use' + i + '-' + (i === 0 ? j + 1 : j),
+                i === 0 ? j + 1 + '칸' : s.name + ' · ' + me().levels[j] + '단계',
+              ),
+            )
+            .join('')
+        : primary('use' + i, '카드 사용')) +
+      btn('desk', '돌아가기'),
+    cards[i][1],
+  )
+}
+function use(i, arg) {
+  if (!useCard(game, i, arg)) {
+    $('#tag').textContent = '지금은 사용할 수 없어요. 다른 대상을 선택하세요.'
+    return
+  }
+  sound.play('card')
+  commit()
+  if (i === 1) return desk()
+  if (i === 8) return news()
+  dialog.close()
+  board.reward(cards[i][1])
+  toast(cards[i][0] + ' 사용 완료')
+}
+function openWeights(swap = false) {
+  const locked = game.phase !== 'ready' && !swap
+  const w = bulletin(game)
+  let weights = me().weights.slice()
   const mix = '<div id="mix" class="allocation"></div>'
   const effect = w.changes
     .map((n, i) => (n ? short[i] + ' ' + sign(n) + '%p' : ''))
     .filter(Boolean)
     .join(' · ')
   modal(
-    '모의 투자 대회 · ' + game.life.month + '월',
-    '나의 투자 전략',
+    '기본사회 투자 · ' + month(game) + '월',
+    swap ? '포트폴리오 교체' : '나의 투자 전략',
     '<div class="note">' +
       btn('world', w.title + ' ↗', 'link') +
       '<br>이달 국제 효과 &nbsp; ' +
       effect +
       '</div>' +
+      (swap
+        ? '<p>이번 달 분야별 수익률을 다시 반영합니다. 직업 보너스와 시설 성장, 거래 조건은 유지됩니다.</p>' +
+          rates(report().personal)
+        : '<p>' + role().perk + '</p><p class="small">' + countryEffect() + '</p>') +
       '<p class="small">' +
       (locked
         ? '이미 거래를 마쳤습니다. 이번 달에 적용된 비중입니다.'
@@ -393,7 +692,7 @@ function openWeights() {
         )
         .join('') +
       (locked
-        ? primary('ranks', '수익률 비교')
+        ? primary('finance', '수익률 비교')
         : btn('equal', '여섯 분야 균등 배분', 'link') + primary('apply', '비중 적용하기')),
     'coin',
   )
@@ -417,7 +716,9 @@ function openWeights() {
       sync()
     }
     $('[data-do="apply"]').onclick = () => {
-      commit({ ...game, market: { ...game.market, weights } })
+      if (swap) return use(8, weights)
+      me().weights = weights
+      commit()
       dialog.close()
       toast('투자 비중을 적용했어요. 주사위를 굴리세요.')
       sound.play('invest')
@@ -425,9 +726,9 @@ function openWeights() {
   }
 }
 function chart() {
-  const { history } = game.market
+  const history = game.log
   if (!history.length) return ''
-  const points = [Array(7).fill(1000), ...history.map((r) => r.balances)]
+  const points = [Array(game.players.length + 6).fill(1000), ...history.map((r) => r.balances)]
   const low = Math.min(...points.flat()),
     high = Math.max(...points.flat())
   const y = (n) => 124 - (103 * (n - low)) / Math.max(1, high - low)
@@ -442,8 +743,8 @@ function chart() {
     Math.floor(low) +
     '</text><text x="42" y="149">출발</text><text x="374" y="149">' +
     history.length +
-    '월</text></g>' +
-    [...rank(game.market)]
+    '개월</text></g>' +
+    [...standings(game)]
       .sort((x, y) => y.index - x.index)
       .map(
         (r) =>
@@ -452,39 +753,64 @@ function chart() {
           '" stroke="' +
           r.color +
           '" stroke-width="' +
-          (r.index ? 2.4 : 4.5) +
+          (r.mine ? 4.5 : 2.4) +
           '" fill="none" stroke-linejoin="round"/>',
       )
       .join('') +
     '</svg>'
   )
 }
-function compare() {
-  const m = game.market
+
+function compare(finance = false) {
+  const rows = finance ? standings(game, false) : civicRows()
   modal(
-    '동일한 시장 · 7인 대회',
-    '투자 순위',
-    '<p>모두 1,000만 원으로 출발합니다. 여섯 경쟁자는 각자 한 분야에 전액 투자합니다. 순위는 투자 계좌만 비교합니다.</p>' +
-      chart() +
-      '<p class="small">평가액(만 원) · 시작 대비 수익률</p>' +
-      leaderboard(true) +
-      impact() +
-      primary('invest', '나의 투자 전략') +
-      btn('atlas0', '여섯 분야 투자 도감') +
-      btn('log', '월별 사건과 투자 기록'),
+    modes[game.mode].name + ' · ' + rows.length + '인 대회',
+    finance ? '투자 순위' : 'AI 기본사회 순위',
+    `<div class="split">${btn('ranks', '기본사회', 'tab')}${btn('finance', '투자 계좌', 'tab')}</div>
+ <p>${finance ? '각자 1,000만 원으로 출발합니다. 투자 이익에 따라 공공사업 지원금이 늘어납니다.' : modes[game.mode].description + ' 각 지역의 가장 낮은 지표가 점수의 30%를 차지합니다.'}</p>
+ ${finance ? chart() + impact() : ''}${leaderboard(true, finance)}
+ ${btn('player', '우리 지역 기본사회 지표')}${btn('desk', '경쟁자의 제안 확인')}${btn('atlas0', '여섯 분야 투자 도감')}${btn('log', '사건과 투자 기록')}`,
     'medal',
   )
-  dialog
-    .querySelectorAll('.rankrow')
-    .forEach((el, i) => (el.style.borderLeft = '4px solid ' + rank(m)[i].color))
+  dialog.querySelectorAll('.rankrow').forEach((el, i) => {
+    const r = rows[i]
+    el.style.borderLeft = '4px solid ' + r.color
+    const p = [...game.players, ...game.bots][r.index]
+    if (!r.human && finance)
+      el.querySelector('small').textContent +=
+        ' ' +
+        r.weights
+          .map((x, j) => (x ? short[j] + ' ' + x + '%' : ''))
+          .filter(Boolean)
+          .join(' · ')
+    if (!finance)
+      el.querySelector('small').textContent =
+        r.strategy.split(' · ')[0] +
+        ' · AX ' +
+        productivity(p.city).gain +
+        '% · 복구율 ' +
+        recoveryRate(p.city) +
+        '% · 누적 피해 ' +
+        p.city.unserved +
+        '인·월'
+  })
 }
 function player() {
-  const l = game.life
+  const l = me().life
   const income = l.owned.reduce((n, i) => n + tiles[i].income, 0)
   modal(
     '생활비와 투자 대회 계좌는 별개입니다',
-    '나의 인생',
-    stats() +
+    who() + ' · ' + role().name,
+    '<p>' +
+      role().story +
+      '</p>' +
+      btn('objectives', '대회 목표와 소속 지역 확인') +
+      '<div class="note">' +
+      role().perk +
+      '<br>목표 · ' +
+      role().goal +
+      '</div>' +
+      stats() +
       '<div class="summary">인생 점수 <b>' +
       money(summary(l).score) +
       '점</b><br>월 수입 ' +
@@ -500,6 +826,8 @@ function player() {
       (l.owned
         .map((i) => btn('tile' + i, tiles[i].name + ' · 매월 +' + tiles[i].income + '만 원'))
         .join('') || '<p>사업 칸에 도착해 생활비로 투자하면 다음 달부터 수입이 생깁니다.</p>') +
+      '<h3>산업별 시설</h3><p class="small">매월 투자 비중을 누적해 60, 160, 300점마다 성장합니다. 한 단계마다 해당 분야에 +0.5%p를 더합니다.</p>' +
+      rates(me().levels, '단계') +
       btn('log', '올해의 기록 보기'),
     'me',
   )
@@ -527,13 +855,13 @@ function map() {
     '어디로 떠날까요?',
     '<p class="small">칸을 눌러 장소와 관련 전망을 확인하세요. 이동은 주사위가 결정합니다.</p><div class="map">' +
       tiles
-        .map((t, i) => btn('tile' + i, art(t.icon) + t.name + (game.life.pos === i ? ' · 현재' : '')))
+        .map((t, i) => btn('tile' + i, art(t.icon) + t.name + (me().life.pos === i ? ' · 현재' : '')))
         .join('') +
       '</div>',
   )
 }
 function showOptions() {
-  return options(game)
+  return choicesFor(game)
     .map((o, i) => {
       const effects = Object.entries(o.delta)
         .filter(([, n]) => n)
@@ -565,45 +893,36 @@ function showOptions() {
     })
     .join('')
 }
+
 function news() {
-  const l = game.life,
-    m = game.market,
-    r = m.history.at(-1)
-  const profit = r.balances[0] - (m.history.at(-2)?.balances[0] ?? 1000)
+  const r = latest(),
+    a = report()
   modal(
-    '2027년 ' + l.month + '월 · ' + (r.incident ? '돌발 사고' : '시장 소식'),
+    date() + ' · ' + who() + ' · ' + (r.incident ? '돌발 사고' : '시장 소식'),
     r.title,
-    '<p>' +
-      r.text +
-      '</p>' +
-      rates(r.changes) +
-      '<div class="note ' +
-      (r.incident ? 'alert' : '') +
-      '">내 계좌 <b>' +
-      sign(profit) +
-      '만 원</b> · 현재 ' +
-      rank(m).find((r) => !r.index).place +
-      '위<br>국제 효과를 포함한 가상 수익률 · ' +
-      link(r) +
-      '</div>' +
-      (r.incident
-        ? '<h3>어떻게 대응할까요?</h3><p class="small">생활비 ' +
-          money(l.cash) +
-          '만 원 · 대응은 내 생활에만 영향을 줍니다.</p>' +
-          showOptions()
-        : primary('pick', '도착한 칸 보기 · ' + tiles[l.pos].name)),
+    `<p>${r.text}</p>${rates(r.changes)}
+ <div class="note ${r.incident ? 'alert' : ''}">${who()}의 투자 손익 <b>${sign(a.profit)}만 원</b> · ${money(me().balance)}만 원
+ ${a.note ? '<br>' + a.note : ''}${a.growth?.length ? '<br>시설 성장 · ' + a.growth.join(', ') : ''}<br>${countryEffect(a.homeDelta)}<br>${link(r)}</div>
+ ${me().cards.includes(8) && me().used.card === undefined && a.personal ? btn('card8', '황금카드 · 이달 포트폴리오 교체', 'tab') : ''}
+ ${r.chain.length ? '<p class="small">' + r.chain.join('<br>') + '</p>' : ''}
+ ${a.repaired || a.down ? recoveryInfo() + '<p class="small">이달 ' + (a.repaired || 0) * 10 + '명 서비스 복구</p>' : ''}
+ <div id="program">${programPicker()}</div><div id="decisions">${decisionButtons()}</div>`,
     r.incident ? 'bolt' : 'globe',
   )
   panelArt('market', sectorFor(r.id), r.incident)
+  bindPolicy()
 }
 function choice() {
-  const l = game.life,
+  const l = me().life,
     t = tiles[l.pos]
   modal(
-    l.month + '월 · 주사위 ' + l.die + '칸 이동',
+    who() + ' · ' + l.month + '월 · 주사위 ' + l.die + '칸 이동',
     t.name,
     '<p class="small">' +
       escape(l.history[0].text) +
+      (report()?.program
+        ? '<br>공공사업 · ' + report().programName + ' 확정 · 기본사회 ' + report().publicScore + '점'
+        : '') +
       '</p><p>' +
       t.story +
       '</p>' +
@@ -622,260 +941,424 @@ function choice() {
   )
   panelArt('post', l.pos)
 }
-function pick(id) {
-  const prior = game.life
-  const next = decide(game, id)
-  commit(next)
-  render()
-  const effect =
-    next.step === 'end'
-      ? 'finish'
-      : next.step === 'ready' && next.life.month % 3 === 1
-        ? 'quarter'
-        : next.life.owned.length > prior.owned.length
-          ? 'buy'
-          : 'select'
-  sound.play(effect)
-  if (game.step === 'choice') return choice()
+
+function alertScene() {
+  const e = game.pending.event,
+    timed = e.tier >= 3
+  const tier = ['일반', '희귀', '특급', '위기', '재난', '전설', '블랙스완'][e.tier]
+  modal(
+    who() + ' · ' + tier + ' 속보 · 생활비 ' + money(me().life.cash) + '만 원',
+    e.title,
+    `<div class="feature"><div><canvas id="film"></canvas><p>${e.text}</p>${e.affected !== undefined ? `<p class="small">${services[e.affected][0]} 중단 위기 · 월 복구율 ${recoveryRate(me().city)}%</p>` : ''}${rates(e.changes, '%p')}</div>
+ <div>${timed ? '<div class="countdown"><b id="seconds">15</b>초 뒤 마지막 선택 자동 적용</div>' : ''}
+ ${e.choices
+   .map(
+     (
+       c,
+       i,
+     ) => `<button class="option" data-do="respond${i}" ${c.cost > me().life.cash ? 'disabled' : ''}>${c.label}
+ <small>${c.cost ? '-' + c.cost + '만 원' : '무료'} ${c.bonus ? ' · 내 수익률 ' + sign(c.bonus) + '%p' : ''}<br>${c.detail}${e.affected !== undefined ? ' · 중단 ' + (me().used.card === 2 ? 0 : damage(me(), e, c.loss) * 10) + '명' : ''}</small></button>`,
+   )
+   .join('')}
+ <p class="small">안전 ${game.world.safety} · 사회적 신뢰 ${game.world.trust} ${multiplayer() ? '· 세계 지표에는 참가자 선택의 평균을 적용합니다.' : ''}</p></div></div>`,
+  )
+  movie(e.tier, e.sector)
+  sound.play(mood() === 'innovation' ? 'innovation' : timed ? 'crisis' : 'news')
+  if (timed) {
+    dialog.classList.add('urgent')
+    if (!game.deadline) {
+      game.deadline = Date.now() + 15000
+      save()
+    }
+    let last = 16
+    const tick = () => {
+      const left = Math.ceil((game.deadline - Date.now()) / 1000)
+      if (left <= 0) return answer(e.choices.length - 1)
+      if (left !== last) {
+        $('#seconds').textContent = left
+        if (left <= 4) sound.play('tick')
+        last = left
+      }
+    }
+    clock = setInterval(tick, 180)
+    tick()
+  }
+}
+function answer(i) {
+  const event = game.pending.event
+  if (game.deadline && Date.now() >= game.deadline) i = event.choices.length - 1
+  clearScene()
+  respond(game, i)
+  commit()
+  if (game.phase === 'alert') return handoff()
+  resume()
+}
+function handoff() {
+  const label =
+    game.phase === 'ready'
+      ? '투자와 주사위'
+      : game.phase === 'alert'
+        ? '특별 속보 대응'
+        : '나의 시장 결과'
+  modal(
+    date() + ' · ' + label,
+    who() + '에게 기기를 넘겨 주세요',
+    '<p>' +
+      role().name +
+      '의 차례입니다. ' +
+      (game.phase === 'ready'
+        ? '모든 참가자의 투자가 끝나면 시장 소식을 공개합니다.'
+        : '준비되면 계속하세요.') +
+      '</p>' +
+      primary('proceed', who() + ' 시작'),
+    role().icon,
+  )
+}
+function resume() {
+  if (game.phase === 'alert') return alertScene()
+  if (game.phase === 'news') {
+    sound.play(report().profit < 0 ? 'loss' : 'success')
+    return news()
+  }
+  if (game.phase === 'choice') return choice()
+  if (game.phase === 'episode') {
+    const e = role().episode
+    modal(
+      who() + ' · ' + role().name + '의 이야기',
+      e.title,
+      '<p>' + e.text + '</p>' + showOptions(),
+      role().icon,
+    )
+    panelArt('market', me().role % 6)
+    return
+  }
+  if (game.phase === 'end') return result()
   dialog.close()
-  const reward =
-    next.life.owned.length > prior.owned.length
-      ? 'flag'
-      : next.life.cash > prior.cash
-        ? 'coin'
-        : next.life.happiness > prior.happiness
-          ? 'heart'
-          : next.life.skill > prior.skill
-            ? 'book'
-            : 'gem'
-  board.reward(reward)
-  if (next.step === 'end') return result()
-  if (next.life.month % 3 === 1) return worldNews()
-  toast(next.life.history[0].text)
+}
+function select(id) {
+  const prior = game.seat,
+    phase = game.phase
+  pick(game, id)
+  commit()
+  if (game.phase === 'end') {
+    sound.play(game.lost ? 'loss' : 'victory')
+    return result()
+  }
+  sound.play('select')
+  if (multiplayer() && prior !== game.seat) return handoff()
+  if (game.phase !== 'ready') return resume()
+  dialog.close()
+  board.reward(phase === 'episode' ? 'star' : 'coin')
+  if (month(game) % 3 === 1) {
+    sound.play('quarter')
+    return worldNews()
+  }
+  toast(me().life.history[0]?.text || '새해가 시작됐어요.')
 }
 async function play() {
   if (busy || dialog.open) return
-  if (game.step === 'news') return news()
-  if (game.step === 'choice') return choice()
-  if (game.step === 'end') return result()
-  const next = advance(game, 1 + Math.floor(Math.random() * 6))
+  if (game.phase !== 'ready') return resume()
   busy = true
   render()
-  // Save the roll before the animation so reloads cannot skip a market shock.
-  commit(next)
+  const p = me()
+  lock(game, 1 + Math.floor(Math.random() * 6))
+  save()
   try {
-    await board.move(next.life.die, (name, step) => sound.play(name, step))
+    await board.move(p.life.die, (name, step) => sound.play(name, step))
     sound.play('land')
-    if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
-      await new Promise((done) => setTimeout(done, 240))
-    sound.play(next.market.history.at(-1).incident ? 'incident' : 'news')
   } finally {
     busy = false
     render()
-    news()
+    if (multiplayer()) handoff()
+    else resume()
   }
 }
 function log() {
-  const { market: m, life: l, responses } = game
   modal(
-    '자동 기록 · 2027년',
-    '올해의 기록',
-    m.history.length
-      ? m.history
-          .map((r, i) => {
-            const answer = r.responses[responses[i]]
-            return (
-              '<details ' +
-              (i === m.history.length - 1 ? 'open' : '') +
-              '><summary>' +
-              (i + 1) +
-              '월 · ' +
-              r.title +
-              '</summary><p>' +
-              r.text +
-              ' ' +
-              link(r) +
-              '</p>' +
-              rates(r.changes) +
-              '<p class="small">' +
-              r.weights.map((w, j) => short[j] + ' ' + money(w, 1) + '%').join(' · ') +
-              '</p><div class="note">내 잔액 ' +
-              money(r.balances[0]) +
-              '만 원' +
-              (answer ? '<br>사고 대응 · ' + answer.label : '') +
-              '<br>' +
-              l.history
-                .filter((h) => h.month === i + 1)
-                .reverse()
-                .map((h) => escape(h.text))
-                .join('<br>') +
-              '</div>' +
-              worldBox(r.world) +
-              '</details>'
-            )
-          })
+    date() + ' · ' + who(),
+    '여정 기록',
+    game.log.length
+      ? game.log
+          .slice()
           .reverse()
+          .map((r, i) => {
+            const a = r.reports[game.seat]
+            return `<details ${!i ? 'open' : ''}><summary>${r.turn}개월 · ${r.title}</summary>
+ <p>${r.text} ${link(r)}</p>${rates(r.changes)}
+ <div class="note">${a.weights.map((w, j) => short[j] + ' ' + money(w, 1) + '%').join(' · ')}<br>${money(r.balances[game.seat])}만 원 (${sign(a.profit)}만)
+ <br>${[r.event, a.note, a.answer, a.action, a.episode, a.programName, a.ax && 'AX +' + (a.ax.completed - 100) + '% · 정상 완료 ' + a.ax.completed + '건 · 재작업 ' + a.ax.rework + '건', a.program ? a.publicScore + '점 · 중단 ' + (a.down || 0) * 10 + '명' : '', ...r.chain].filter(Boolean).map(escape).join('<br>')}</div>${worldBox(r.world)}</details>`
+          })
           .join('')
-      : '<p>첫 주사위를 굴리면 이곳에 한 달씩 기록됩니다.</p>',
+      : '<p>주사위를 굴리면 여기에 기록이 쌓입니다.</p>',
     'book',
   )
 }
 function result() {
-  const l = game.life,
-    m = game.market,
-    life = summary(l),
-    rows = rank(m),
-    me = rows.find((r) => !r.index)
-  const winner = rows
-    .filter((r) => r.place === 1)
-    .map((r) => r.name)
-    .join(' · ')
+  const rows = civicRows(),
+    stories = epilogues(game),
+    winners = rows
+      .filter((r) => r.place === 1)
+      .map((r) => r.name)
+      .join(' · ')
+  const heading = game.lost
+    ? '공동 패배'
+    : game.mode === 'coop'
+      ? '협력 성공!'
+      : game.mode === 'survival'
+        ? '생존 성공!'
+        : '기본사회 1위 · ' + winners
+  badges = [...new Set([...badges, ...stories.flatMap((a) => [a.title, ...a.badges])])]
+  try {
+    localStorage.setItem('island-badges', JSON.stringify(badges))
+  } catch {}
   modal(
-    '2027년 12월 · 한 해의 결산',
-    life.title,
-    '<p>' +
-      life.description +
-      '</p><div class="summary">투자 우승 <b>' +
-      winner +
-      '</b><br>내 투자 순위 <b>' +
-      me.place +
-      '위</b> · ' +
-      money(me.balance) +
-      '만 원 (' +
-      pct(me.gain) +
-      ')<br>인생 점수 <b>' +
-      money(life.score) +
-      '점</b> · 사업 ' +
-      l.owned.length +
-      '곳</div>' +
-      chart() +
-      impact() +
-      '<div class="split">' +
-      btn('ranks', '전략별 순위', 'tab') +
-      btn('log', '사건 돌아보기', 'tab') +
-      '</div>' +
-      primary('restart', '새로운 한 해 시작하기') +
-      btn('download', '내 결산 기록 저장하기'),
+    date() + ' · ' + modes[game.mode].name + ' 결산',
+    heading,
+    `<canvas id="film"></canvas><p>세계 안전 ${game.world.safety} · 사회적 신뢰 ${game.world.trust}</p>
+
+ ${stories
+   .map((a, i) => {
+     const p = game.players[i],
+       r = rows.find((r) => r.index === i),
+       [title, text] = civicEnding(p, game)
+     return `<h3>${playerName(game, i)} · ${title}</h3><p>${text}</p>
+  <div class="summary">AI 기본사회 <b>${r.score}점 · ${r.place}위</b><br>공공사업 ${money(p.city.spent)}만 원 · 투자 ${money(p.balance)}만 원</div>
+  ${coverageGrid(p)}${recoveryInfo(p)}${axInfo(p.city)}<details><summary>직업 후일담 · ${a.title}</summary><p>${a.text}</p>${a.badges.join(' · ')}</details>`
+   })
+   .join('')}
+ ${btn('finance', '투자 성과 비교')}
+ <div class="split">${btn('ranks', '순위 비교', 'tab')}${btn('log', '사건 기록', 'tab')}${btn('badges', '업적', 'tab')}</div>
+ ${primary('restart', '새로운 여정 시작하기')}${btn('download', '결산 기록 저장하기')}`,
     'medal',
   )
-  panelArt('post', 18)
+  movie(game.lost ? 8 : 7, 0)
 }
 function download() {
-  const { market, life, responses } = game
   const text = [
-    '미래섬 2027 · ' + summary(life).title + ' · ' + summary(life).score + '점',
-    ...rank(market).map(
-      (r) => r.place + '위 ' + r.name + ' ' + r.strategy + ' ' + r.balance + '만원 ' + r.gain + '%',
+    '미래섬 · ' + modes[game.mode].name + ' · ' + date(),
+    ...epilogues(game).map(
+      (e, i) => playerName(game, i) + ' ' + e.title + ' ' + e.text + ' ' + e.badges.join(', '),
     ),
-    '국제 효과 ' + worldImpact(market) + '만원',
-    ...market.history.map((r, i) =>
+    ...civicRows().map((r) => r.place + '위 ' + r.name + ' 기본사회 ' + r.score + '점'),
+    ...game.players.map((p, i) => {
+      const ax = productivity(p.city)
+      return `${playerName(game, i)} · AX +${ax.completed - 100}% · 100시간에 ${ax.processed}건 처리 · 재작업 ${ax.rework}건 · 정상 완료 ${ax.completed}건 · 월 복구율 ${recoveryRate(p.city)}% · 누적 피해 ${p.city.unserved}인·월`
+    }),
+    ...standings(game, false).map(
+      (r) => '투자 ' + r.place + '위 ' + r.name + ' ' + r.balance + '만 원 ' + r.gain + '%',
+    ),
+    ...game.log.map((r) =>
       [
-        i + 1 + '월 ' + r.title,
+        r.turn + '개월 ' + r.title,
         r.world.title,
-        r.responses[responses[i]]?.label || '',
-        r.weights.map((w, j) => short[j] + ' ' + money(w) + '%').join(' / '),
-        '평가액 ' + r.balances[0] + '만원',
-        ...life.history
-          .filter((h) => h.month === i + 1)
-          .reverse()
-          .map((h) => h.text),
-      ].join('\n'),
+        r.event,
+        ...r.chain,
+        ...r.reports.map((a, i) =>
+          [
+            playerName(game, i),
+            a.note,
+            a.answer,
+            a.action,
+            a.episode,
+            a.programName,
+            a.ax && `AX +${a.ax.completed - 100}%`,
+            a.publicScore,
+            r.balances[i] + '만 원',
+            a.weights.map((x, j) => short[j] + ' ' + money(x) + '%').join(' / '),
+          ]
+            .filter(Boolean)
+            .join(' · '),
+        ),
+      ]
+        .filter(Boolean)
+        .join('\n'),
     ),
-    '전망을 각색한 가상 게임 · https://hollobit.github.io/AI2027/',
+    '가상 게임 · https://hollobit.github.io/AI2027/',
   ].join('\n\n')
   const a = document.createElement('a')
   a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }))
-  a.download = '미래섬-2027.txt'
+  a.download = 'AI-기본사회-' + year(game) + '.txt'
   a.click()
   setTimeout(() => URL.revokeObjectURL(a.href), 2000)
 }
+
 function story() {
   modal(
-    '프롤로그 · 미래섬',
-    '2027년, 첫 배가 도착했다',
-    '<p>부두에서 작은 로봇이 당신에게 두 개의 통장을 건넵니다. 하나는 새집과 일터를 위한 생활비, 다른 하나는 연말 투자 대회에 쓸 돈. 각각 1,000만 원씩 들어 있어요.</p><p>“섬에 먼저 도착한 여섯 명은 벌써 투자할 곳을 정했어요. 당신은 어떤 미래를 고르겠어요?”</p><h3>올해 마주칠 수 있는 이야기</h3><div class="note">첫 출근 날 후배가 일을 배울 기회를 잃었습니다. 밀린 외주를 끝낼까요, 함께 첫 고객을 만날까요?</div><div class="note">야외 공연을 앞두고 정전이 발생했습니다. 새 행사장을 빌리면 지출이 커집니다. 이웃에게 손을 내밀어 볼까요?</div><p>12월 마지막 배가 떠날 때, 수익률 우승자와 당신의 인생 이야기가 공개됩니다. 매번 다른 칸과 사건이 기다리고 있습니다.</p>' +
-      primary('back', '미래섬으로 돌아가기'),
-    'rocket',
+    modes[game.mode].name + ' · ' + who() + '의 출발',
+    role().name + '의 첫 항해',
+    `<p>${role().story}</p><div class="note">${role().perk}<br>${role().weakness}</div><h3>나의 목표</h3><p>${role().goal}</p><p>${modes[game.mode].description}</p><p>${countryEffect()}</p>${btn('objectives', '세부 목표 보기')}${primary('back', '미래섬으로')}`,
+    role().icon,
   )
   panelArt('post', 0)
 }
+function setup() {
+  embark({
+    modal,
+    drawArts,
+    start(mode, ids, homes) {
+      game = newRun(mode, ids, undefined, homes)
+      game.chosen = true
+      view('reset')
+      commit()
+      sound.play('quarter')
+      story()
+    },
+    cancel: () => dialog.close(),
+  })
+}
 function help() {
   modal(
-    '플레이 가이드',
-    '미래섬의 열두 달',
-    '<h3>1. 투자 대회에 도전하세요</h3><p>일곱 명이 각자 1,000만 원으로 출발합니다. 여섯 경쟁자는 각자 한 분야에 집중하고, 나는 매달 주사위를 굴리기 전에 비중을 바꿀 수 있어요. 기본값은 균등 배분입니다.</p><p>월 수익률은 분야별 시장 사건에 분기별 국제 효과를 더한 값입니다. 매달 직전 잔액에 새 비중을 적용해 복리로 계산해요. 연말 잔액이 같으면 공동 순위입니다.</p>' +
-      '<h3>2. 주사위를 굴리세요</h3><p>한 달에 한 번, 1~6칸 이동합니다. 시장 상황은 모두에게 같지만, 사고가 나면 나의 생활에 미칠 영향을 직접 고릅니다. 사고는 매년 3~7번 발생해요.</p>' +
-      '<h3>3. 나의 삶을 설계하세요</h3><p>별도 생활비로 사업을 시작하거나 배움과 관계에 투자하세요. 매달 100만 원과 사업 소득을 받고 출발을 통과하면 200만 원을 더 받아요. 역량 65부터 매월 40만 원, 신뢰 65부터 30만 원이 추가됩니다.</p>' +
-      '<div class="note">인생 점수 = 생활비 잔액 + 사업 매입가 + (역량 + 행복 + 신뢰) × 20 + 가장 낮은 능력치 × 10. 투자 대회 순위는 별도로 계산합니다.</div>' +
-      '<p class="small">드래그로 회전하고 스크롤로 확대합니다. 보드의 칸을 누르면 관련 전망을 볼 수 있어요. 스페이스 키로 주사위를 굴리고 Esc로 창을 닫습니다.</p>' +
-      '<p class="small"><a href="https://hollobit.github.io/AI2027/" target="_blank" rel="noopener noreferrer">전종홍의 AI 2027 전망 ↗</a>에서 영감을 받은 창작 게임입니다. 국가별 사건과 매출, 수익률은 가상 설정입니다. 원문 확률은 게임의 발생 빈도에 사용하지 않습니다.</p>' +
-      btn('story', '미래섬 이야기 읽기'),
+    '플레이 가이드 · ' + modes[game.mode].name,
+    '미래섬에서 살아가기',
+    `<p>${modes[game.mode].description}</p>
+ <h3>1. 직업과 여정 선택</h3><p>상단 날짜를 누르면 목표를 확인할 수 있습니다. 매달 시장 소식에서 공공사업 하나를 정하세요. 투자 이익에 비례해 지원금이 늘어납니다. 바로 굴리면 한국 소속 무작위 직업으로 스피드 대회에 참가합니다. 메뉴의 새 게임에서 모드, 인원, 직업, 소속 지역을 지정하세요. 친구와 할 때는 한 기기를 넘겨 가며 투자하고, 모두가 주사위를 굴린 뒤 시장 결과를 확인합니다.</p>
+ <h3>2. 투자와 협상</h3><p>투자금은 각자 1,000만 원입니다. 매월 주사위를 굴리기 전에 비중을 바꾸고 거래 제안을 살펴보세요. 황금카드는 최대 3장, 한 달 한 장입니다. 외교는 왼쪽 아래 국제 소식에서 진행합니다.</p>
+ <h3>3. 섬의 미래</h3><p>플레이어 평균 투자 65%와 경쟁자 평균 투자 35%가 세계에 영향을 줍니다. 지구본을 눌러 산업에 닥칠 변화를 알아보세요. 공통 시장 수익률에 우호도와 시설 보너스를 더해 투자 비중으로 평균을 내고, 직업·거래·사건 효과를 반영해 매달 복리로 정산합니다.</p>
+ <h3>4. 위기를 넘기세요</h3><p>위기 등급부터는 15초 안에 결정하세요. 시간이 지나면 마지막 선택이 적용됩니다. 안전이나 사회적 신뢰가 0이면 모두 패배합니다. 협력 모드는 연말 두 지표가 각각 50 이상이어야 승리합니다.</p>
+ <h3>5. AX와 복원력</h3><p>AI 업무 혁신은 같은 시간과 예산으로 정확히 끝내는 일의 양을 늘려요. 재작업을 뺀 생산성 향상률이 AX입니다. 지역 복구센터를 키우면 중단된 서비스가 빨리 복구돼 누적 피해가 줄어요. 내 지역의 AX 생산성을 눌러 계산 내역을 확인하세요.</p>
+ <h3>6. 생활비와 사업</h3><p>주사위를 굴리면 매월 생활비 100만 원과 사업 수익을 받습니다. 출발 통과 시 200만 원이 추가됩니다. 역량과 신뢰가 각각 65 이상이면 매달 40만 원과 30만 원을 더 받습니다. 직업과 목표는 내 정보에서 확인하세요.</p>
+ <div class="note">기본사회 지수는 일곱 지표 평균 70%와 가장 낮은 지표 30%를 더한 뒤 누적 피해 감점을 뺍니다. 세계 패권은 외교 점수도 반영합니다.</div>
+ <p class="small">드래그로 회전, 스크롤로 확대, 스페이스로 주사위를 굴립니다. <a href="https://hollobit.github.io/AI2027/" target="_blank" rel="noopener noreferrer">AI 2027 전망</a>을 각색한 게임이며 사건과 수익률은 가상입니다.</p>${btn('story', '내 직업 이야기 읽기')}`,
     'book',
+  )
+}
+function menu() {
+  modal(
+    'AI 2027 기본사회 마블 · ' + modes[game.mode].name,
+    '미래섬 메뉴',
+    `<p>${storage ? '이 기기에 진행 상황을 자동 저장합니다.' : '이 창에서만 기록이 유지됩니다.'}</p>` +
+      [
+        ['objectives', 'flag', '게임 목표와 달성 현황'],
+        ['story', 'rocket', '내 직업 이야기'],
+        ['profile', 'coffee', '생활비와 사업 관리'],
+        ['desk', 'gift', '황금카드와 거래'],
+        ['envoy', 'flag', '외교 사절단'],
+        ['atlas0', 'brain', '여섯 분야 투자 도감'],
+        ['help', 'book', '게임 방법'],
+        ['map', 'globe', '24개 장소와 전망'],
+        ['log', 'briefcase', '여정 기록'],
+        ['player', 'globe', '기본사회 · AX와 복원력'],
+        ['finance', 'medal', '투자 성과 비교'],
+        ['badges', 'star', '업적과 엔딩'],
+        ['restart', 'dice', '새 게임'],
+      ]
+        .map(([id, icon, title]) => btn(id, '<span class="menurow">' + art(icon) + title + '</span>'))
+        .join('') +
+      (game.mode === 'endless' && game.phase === 'ready' && game.log.length
+        ? btn('retire', '무한 모드 결산하기')
+        : ''),
   )
 }
 const actions = {
   help,
   story,
   log,
+  objectives,
   world: worldNews,
-  invest: openWeights,
-  ranks: compare,
-  player,
+  invest: () => openWeights(),
+  ranks: () => compare(),
+  finance: () => compare(true),
+  player: civicPanel,
+  profile: player,
   map,
   download,
+  menu,
+  desk,
+  begin: setup,
+  envoy: () => diplomacy(),
   back: () => dialog.close(),
-  menu: () =>
+  proceed: resume,
+  badges: () =>
     modal(
-      'AI 2027 인생마블',
-      '미래섬 메뉴',
-      '<p class="small">' +
-        (storage ? '이 브라우저에 여정을 자동 저장합니다.' : '저장이 제한되어 이 창에서만 진행됩니다.') +
-        '</p>' +
-        [
-          ['story', 'rocket', '미래섬 이야기'],
-          ['atlas0', 'brain', '여섯 분야 투자 도감'],
-          ['help', 'book', '게임 방법'],
-          ['map', 'globe', '24개 장소와 전망'],
-          ['log', 'briefcase', '올해의 기록'],
-          ['ranks', 'medal', '투자 성과 비교'],
-          ['restart', 'dice', '새 게임'],
-        ]
-          .map(([id, icon, name]) => btn(id, '<span class="menurow">' + art(icon) + name + '</span>'))
-          .join(''),
+      '이 기기의 모든 여정',
+      '업적과 엔딩',
+      badges.length
+        ? badges.map((x) => '<div class="note">🏅 ' + escape(x) + '</div>').join('')
+        : '<p>여정을 마치면 이곳에 결말과 배지가 쌓입니다.</p>',
+      'medal',
     ),
+  book: () =>
+    modal(
+      '황금카드 9종',
+      '카드 도감',
+      cards
+        .map(
+          ([title, icon, text]) => '<h3 class="lead">' + art(icon) + title + '</h3><p>' + text + '</p>',
+        )
+        .join('') + btn('desk', '돌아가기'),
+      'book',
+    ),
+  accept() {
+    if (accept(game)) {
+      commit()
+      sound.play('deal')
+      desk()
+    }
+  },
+  break() {
+    if (game.phase === 'ready') {
+      me().alliance = null
+      commit()
+      desk()
+    }
+  },
+  retire: () =>
+    modal('무한 모드', '여기서 결산할까요?', primary('finish', '여정 마치기') + btn('back', '계속하기')),
+  finish() {
+    if (game.mode === 'endless' && game.phase === 'ready') {
+      game.phase = 'end'
+      commit()
+      result()
+    }
+  },
   restart: () =>
     modal(
       '새 게임',
-      '다시 1월로 떠날까요?',
-      '<p>지금의 여정을 새 게임으로 교체합니다. 시장 사건과 국제 정세도 새로 정해져요.</p>' +
-        primary('new', '새 여정 시작') +
+      '새로운 여정을 떠날까요?',
+      '<p>승선권에서 출발을 누르면 이 여정은 새 게임으로 교체됩니다. 획득한 업적은 남습니다.</p>' +
+        primary('new', '모드와 직업·국가 선택') +
         btn('back', '현재 게임 유지'),
     ),
-  new: () => {
-    commit(begin())
-    dialog.close()
-    view('reset')
-    render()
-    story()
-  },
+  new: setup,
 }
 dialog.onclick = (e) => {
   const id = e.target.closest('button')?.dataset.do
   if (!id) return
-  if (id.startsWith('atlas') || id.startsWith('alarm')) atlas(Number(id.slice(5)), id.startsWith('alarm'))
-  else if (id.startsWith('pick')) pick(id === 'pick' ? null : +id.slice(4))
-  else if (id.startsWith('tile')) place(+id.slice(4))
-  else actions[id]?.()
+  const [, key, n, arg] = /^([a-z]+)(\d+)?(?:-(\d+))?$/.exec(id) || []
+  if (key === 'atlas' || key === 'alarm') atlas(+n, key === 'alarm')
+  else if (key === 'pick') select(n === undefined ? null : +n)
+  else if (key === 'respond') answer(+n)
+  else if (key === 'tile') place(+n)
+  else if (key === 'card') cardMenu(+n)
+  else if (key === 'use') use(+n, arg === undefined ? undefined : +arg)
+  else if (key === 'home') {
+    if (assignHome(me(), +n)) {
+      commit()
+      diplomacy()
+    }
+  } else if (key === 'free') use(5, +n)
+  else if (key === 'send') {
+    if (envoy(game, +n)) {
+      commit()
+      sound.play('deal')
+      diplomacy()
+    }
+  } else actions[id]?.()
 }
-$('#close').onclick = () => dialog.close()
-for (const id of ['player', 'menu', 'world', 'invest', 'ranks', 'help'])
+dialog.addEventListener('cancel', (e) => {
+  if (dialog.classList.contains('urgent')) e.preventDefault()
+})
+$('#close').onclick = () => {
+  if (!dialog.classList.contains('urgent')) dialog.close()
+}
+for (const id of ['player', 'menu', 'world', 'invest', 'ranks', 'help', 'begin', 'desk'])
   $('#' + id).onclick = () => {
     if (!busy) actions[id]()
   }
 $('#in').onclick = () => view('in')
 $('#out').onclick = () => view('out')
 $('#date').onclick = () => {
-  if (!busy) log()
+  if (!busy) objectives()
 }
 $('#roll').onclick = play
 function view(id) {
@@ -905,8 +1388,8 @@ document.addEventListener('keydown', (e) => {
   if (e.key === '-') view('out')
 })
 render()
-commit(game)
-
+save()
+if (game.phase === 'alert' && game.deadline) resume()
 const profiles = [
   [
     '모모는 더 똑똑하고 저렴한 모델을 만드는 회사에 투자해요.',
@@ -935,7 +1418,7 @@ const profiles = [
 ]
 function atlas(i = 0, incident = false) {
   const s = sectors[i],
-    r = rank(game.market).find((v) => v.index === i + 1)
+    r = standings(game, false).find((v) => v.index === i + game.players.length)
   const previous = (i + 5) % 6,
     next = (i + 1) % 6
   modal(
@@ -960,7 +1443,7 @@ function atlas(i = 0, incident = false) {
       pct(r.gain) +
       '</div>' +
       '<div class="split">' +
-      btn('ranks', '전체 순위', 'tab') +
+      btn('finance', '투자 순위', 'tab') +
       btn('invest', '투자 전략', 'tab') +
       '</div>',
     s.icon,

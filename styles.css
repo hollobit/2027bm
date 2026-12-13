@@ -932,10 +932,6 @@ summary {
     font-size: 0;
     gap: 0;
   }
-  #ranks .number:after {
-    content: '만';
-    font-size: 9px;
-  }
   #player .art {
     width: 17px;
     height: 17px;
@@ -1093,4 +1089,484 @@ summary {
 .volume-field input {
   height: 28px;
   cursor: pointer;
+}
+
+.extras {
+  position: absolute;
+  right: var(--pad);
+  bottom: calc(90px + var(--pad));
+  width: var(--side);
+  display: grid;
+  gap: 11px;
+}
+.extras button:not([hidden]) {
+  position: static;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border-radius: 18px;
+  padding: 10px 7px;
+  white-space: nowrap;
+  font-size: 14px;
+}
+#begin {
+  color: white;
+  background: linear-gradient(#378bfd, #1653c1);
+  box-shadow: 0 4px #11419d;
+}
+#desk {
+  background: linear-gradient(#fff9dc, #ffe993);
+  color: #724000;
+  box-shadow: 0 4px #dd9d20;
+}
+#desk .art,
+#begin .art {
+  width: 28px;
+  height: 28px;
+}
+.gold {
+  background: linear-gradient(115deg, #fff6c7, white);
+  border-color: #e6bf62;
+  color: #754200;
+}
+.gold .art {
+  float: left;
+  margin-right: 12px;
+  width: 42px;
+  height: 42px;
+}
+.gauges summary {
+  display: grid;
+  grid-template-columns: 1fr 2em 40%;
+  gap: 10px;
+  align-items: center;
+}
+.gauges details {
+  font-size: 13px;
+  color: #435678;
+}
+.gauges meter {
+  width: 100%;
+  height: 16px;
+}
+#film {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 18px;
+  margin-block: 12px;
+}
+#sheet.movie:has(.feature) {
+  width: min(940px, 96vw);
+  max-height: 96dvh;
+}
+.feature {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 22px;
+}
+#sheet.urgent #close {
+  display: none;
+}
+#sheet.urgent::backdrop {
+  background: #270b32c9;
+}
+#sheet.urgent {
+  border-color: #ff9353;
+  box-shadow: 0 0 60px #ff522c7a;
+}
+.urgent #tag,
+.countdown {
+  color: #bd3415;
+}
+.countdown {
+  font-weight: 800;
+  border-radius: 16px;
+  background: #ffe4d7;
+  padding: 9px 14px;
+  font-size: 14px;
+}
+#seconds {
+  font: 900 22px Arial;
+  margin-right: 3px;
+}
+article .rankrow > span:nth-child(3) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+article .rankrow small {
+  line-height: 1.45;
+  font-size: 12px;
+  white-space: normal;
+}
+article .rankrow {
+  padding-block: 10px;
+}
+article .rankrow .number {
+  padding-left: 10px;
+}
+@media (max-width: 900px), (max-height: 620px) {
+  .extras {
+    width: auto;
+    right: var(--pad);
+    bottom: auto;
+    top: 143px;
+    justify-items: end;
+    gap: 8px;
+  }
+  .extras button:not([hidden]) {
+    font-size: 12px;
+    padding: 6px 10px;
+    gap: 5px;
+    border-radius: 14px;
+  }
+  #desk .art,
+  #begin .art {
+    width: 21px;
+    height: 21px;
+  }
+  #startMusic {
+    left: var(--pad);
+    transform: none;
+    top: 143px;
+    padding: 8px 10px;
+    font-size: 12px;
+  }
+}
+@media (max-width: 670px) {
+  .feature {
+    display: block;
+  }
+  .feature .option {
+    padding: 10px;
+    font-size: 14px;
+    margin-top: 7px;
+  }
+  .feature p {
+    font-size: 13px;
+    line-height: 1.4;
+  }
+  #sheet.movie:has(.feature) .modal-head {
+    padding: 6px 0;
+  }
+  .feature #film {
+    max-height: 19dvh;
+    object-fit: cover;
+    margin-block: 7px;
+  }
+  .feature .rates {
+    font-size: 12px;
+  }
+  .feature .row {
+    padding: 3px;
+  }
+  .countdown {
+    position: sticky;
+    top: 29px;
+    padding: 5px 10px;
+  }
+  .extras,
+  #startMusic {
+    top: 124px;
+  }
+}
+@media (max-height: 620px) and (orientation: landscape) {
+  .extras {
+    top: auto;
+    bottom: 78px;
+  }
+  #startMusic {
+    top: 115px;
+  }
+  .actions button,
+  #roll {
+    padding: 6px 10px;
+    max-width: 29vw;
+    font-size: 14px;
+  }
+  #roll .art,
+  #invest .art {
+    display: none;
+  }
+}
+@media (max-width: 410px) {
+  .actions button,
+  #roll {
+    padding-inline: 11px;
+    font-size: 15px;
+  }
+  #roll .art {
+    width: 30px;
+    height: 30px;
+  }
+  #player .stat {
+    gap: 1px;
+  }
+  #player .art {
+    width: 15px;
+    height: 15px;
+  }
+  #player {
+    gap: 3px;
+  }
+}
+#date .objective {
+  display: block;
+  color: #1263bc;
+  font-size: 12px;
+  margin-top: 5px;
+  font-weight: 850;
+  white-space: nowrap;
+}
+#player .section-title {
+  font-size: clamp(13px, 1.05vw, 16px);
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+#player .section-title .art {
+  width: 26px;
+  height: 26px;
+}
+#player .section-title svg {
+  margin-left: auto;
+  width: 15px;
+}
+@media (min-width: 901px) and (min-height: 621px) {
+  #date {
+    padding: 6px 12px 7px;
+    top: -7px;
+  }
+  #date .progress {
+    margin-top: 4px;
+  }
+  #startMusic {
+    top: var(--pad);
+    left: auto;
+    right: calc(var(--pad) + 176px);
+    transform: none;
+  }
+}
+@media (max-width: 900px), (max-height: 620px) {
+  #date .objective {
+    margin-top: 2px;
+    font-size: 10px;
+  }
+  #date .progress {
+    display: none;
+  }
+  #date {
+    padding: 4px;
+  }
+}
+.coverage {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  font-size: 13px;
+}
+.coverage > span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  background: #fff;
+  padding: 6px;
+  border-radius: 12px;
+}
+.coverage > span:last-child {
+  grid-column: 1/-1;
+  color: #214cca;
+  background: #e4f0ff;
+}
+.coverage .art,
+#player .coverage .art {
+  width: 21px;
+  height: 21px;
+}
+.coverage b {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+#player .coverage {
+  grid-template-columns: 1fr;
+  gap: 4px;
+}
+#player .coverage > span {
+  padding: 3px;
+  font-size: 13px;
+}
+#player .section-title {
+  margin-bottom: 8px;
+}
+.policy-box,
+.recovery,
+.ax-report {
+  border-radius: 16px;
+  padding: 13px 15px;
+  margin-block: 11px;
+  background: #e3f7f4;
+  color: #005d58;
+  font-size: 13px;
+  line-height: 1.65;
+}
+.policy-box p,
+.ax-report p {
+  margin: 5px 0;
+  color: inherit;
+  font-size: 13px;
+}
+.recovery.damaged {
+  background: #ffebdf;
+  color: #963511;
+}
+.policy-box {
+  border: 1.5px solid #91d8cd;
+}
+.policy-box select {
+  font: inherit;
+  font-weight: 750;
+  color: #144568;
+  background: #fff;
+  border: 1px solid #87c4c1;
+  border-radius: 10px;
+  padding: 7px;
+  flex: 1;
+  min-width: 0;
+}
+.policy-box label,
+.fund-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 7px;
+}
+.policy-box .extra {
+  justify-content: flex-start;
+}
+.extra input {
+  width: 17px;
+  height: 17px;
+  accent-color: #00766e;
+}
+.fund-line {
+  font-size: 15px;
+  margin-bottom: 8px;
+}
+.policy-box details {
+  background: transparent;
+  padding: 0;
+  border: none;
+  font-size: 12px;
+}
+.ax-report {
+  background: #e5f1ff;
+  color: #23447a;
+}
+#sheet .rankrow .number {
+  min-width: max-content;
+}
+#sheet .rankrow .number small {
+  font-size: 10px;
+}
+@media (max-width: 900px), (max-height: 620px) {
+  #player .coverage {
+    display: flex;
+  }
+  #player .coverage > span {
+    display: none;
+  }
+  #player .coverage > span:nth-child(6),
+  #player .coverage > span:nth-child(7) {
+    display: flex;
+    font-size: 11px;
+    white-space: nowrap;
+    gap: 3px;
+    padding: 4px;
+  }
+  #player .coverage .art {
+    display: none;
+  }
+  #player {
+    padding: 6px 5px;
+  }
+  #ranks .section-title {
+    font-size: 0;
+  }
+}
+@media (max-width: 550px) {
+  h1 {
+    font-size: 16px;
+    letter-spacing: -1.1px;
+  }
+  #date {
+    width: 109px;
+  }
+  #date strong {
+    font-size: 13px;
+  }
+  #date .objective {
+    font-size: 10px;
+  }
+  .coverage {
+    font-size: 12px;
+  }
+  .coverage > span {
+    gap: 3px;
+    padding: 5px;
+  }
+  #sheet .coverage .art {
+    width: 18px;
+    height: 18px;
+  }
+  #sheet .rankrow .art {
+    display: none;
+  }
+}
+@media (max-width: 380px) {
+  h1 {
+    max-width: 70px;
+    font-size: 14px;
+  }
+  #date {
+    width: 100px;
+    left: 44%;
+  }
+  #player .coverage > span:nth-child(6) {
+    display: none;
+  }
+}
+.ax-report strong {
+  color: #194dc0;
+  font-size: 21px;
+  font-variant-numeric: tabular-nums;
+}
+.ax-line {
+  display: grid;
+  grid-template-columns: 5em 1fr 3.3em;
+  align-items: center;
+  gap: 7px;
+  margin-top: 6px;
+}
+.ax-line b {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.ax-track {
+  display: flex;
+  background: #cfdef5;
+  border-radius: 6px;
+  overflow: hidden;
+  height: 12px;
+}
+.ax-track i {
+  background: #225dde;
+}
+.fund-line + .ax-line .ax-track i {
+  background: #5882ac;
+}
+.ax-track i + i {
+  background: repeating-linear-gradient(120deg, #ff934b 0 3px, #ffd3a8 3px 6px);
+}
+.ax-report .redo {
+  color: #9a3b04;
 }

@@ -68,3 +68,54 @@ export function burst(c, cam, index, t, item) {
   }
   c.restore()
 }
+
+// The three celebration patterns share a ballistic falloff with distinct colors.
+export function spectacle(c, w, h, t, mood) {
+  if (t < 0 || t > 3) return
+  const { line, oval, radial, grad, box, local } = paint(c)
+  if (mood === 'crisis' || mood === 'loss') {
+    c.save()
+    c.globalAlpha = (1 - t / 3) * (0.67 + 0.22 * Math.cos(t * 5))
+    c.fillStyle = grad(0, 0, 0, h, '#ff1c48aa', '#ff004700', '#ff004700', '#ff1c48aa')
+    c.fillRect(0, 0, w, h)
+    c.restore()
+    return
+  }
+  if (!['win', 'innovation', 'success'].includes(mood)) return
+  c.save()
+  c.lineCap = 'round'
+  const size = Math.min(w, h)
+  const gold = mood === 'success'
+  for (let j = 0; j < 5; j++) {
+    const p = t - j * 0.31
+    if (p < 0 || p > 1.6) continue
+    const x = w * [0.28, 0.68, 0.43, 0.76, 0.53][j]
+    const y = h * [0.31, 0.26, 0.38, 0.55, 0.23][j]
+    const color = gold ? '#ffc22f' : mood === 'innovation' ? '#65ffff' : colors[j]
+    c.globalAlpha = Math.min(1, 1.6 - p)
+    const R = size * 0.2
+    oval(x, y, R, R, radial(x, y, R, color + '88', color + '00'))
+    for (let i = 0; i < 33; i++) {
+      const a = i * 2.4,
+        v = (1 - (1 - p * 0.6) ** 2) * R * (0.65 + (i % 4) * 0.16)
+      const dx = Math.cos(a) * v,
+        dy = Math.sin(a) * v
+      const Y = y + dy + size * 0.085 * p * p
+      line(i % 3 === 0 ? '#fff' : color, 2.7, [x + dx * 0.83, Y - dy * 0.17 - p * 6], [x + dx, Y])
+      oval(x + dx, Y, 2, 2, '#fff9c3')
+    }
+  }
+  c.globalAlpha = Math.min(1, 3 - t)
+  for (let i = 0; i < 70; i++) {
+    const x = (0.5 + 0.46 * Math.cos(i * 2.4)) * w + 18 * Math.sin(i + t * 4)
+    const y = h * ((0.36 + 0.04 * (i % 6)) * t - (i % 7) * 0.079)
+    local(
+      x,
+      y,
+      1,
+      () => box(-3, -6, 6, 12, 1.8, gold ? '#ffca2f' : colors[i % 6], '#fff5c9', 1),
+      t * 4 + i,
+    )
+  }
+  c.restore()
+}

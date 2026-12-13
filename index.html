@@ -3,13 +3,14 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
-    <title>AI 2027 인생마블 · 미래섬 투자 대회</title>
+    <title>AI 2027 기본사회 마블 · 미래섬</title>
     <meta name="theme-color" content="#9aebef" />
     <link
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect width='36' height='36' rx='9' fill='%232063ec'/%3E%3Cg fill='white'%3E%3Ccircle cx='9' cy='9' r='4'/%3E%3Ccircle cx='27' cy='27' r='4'/%3E%3Ccircle cx='18' cy='18' r='4'/%3E%3C/g%3E%3C/svg%3E"
     />
     <link rel="stylesheet" href="styles.css" />
+    <link rel="stylesheet" href="embark.css" />
   </head>
   <body>
     <main>
@@ -19,9 +20,9 @@
       ></canvas>
       <header>
         <h1>
-          <span class="art" data-art="dice"></span><span><b>AI 2027</b>인생마블</span>
+          <span class="art" data-art="dice"></span><span><b>AI 2027</b>기본사회 마블</span>
         </h1>
-        <button id="date" class="panel" aria-label="올해의 기록"></button>
+        <button id="date" class="panel" title="게임 목표와 달성 현황"></button>
         <nav>
           <button class="round" data-symbol="on" id="sound" aria-label="배경음악과 효과음 설정"></button
           ><button class="round" data-symbol="help" id="help" aria-label="게임 방법"></button
@@ -29,8 +30,14 @@
         </nav>
       </header>
       <button class="panel" id="startMusic" hidden><span aria-hidden="true">♫</span> 음악 시작</button>
-      <button class="panel" id="ranks" aria-label="투자 순위와 수익률 비교"></button>
-      <button class="panel" id="player" aria-label="나의 인생과 사업"></button>
+      <button class="panel" id="ranks" aria-label="기본사회 순위와 투자 성과 비교"></button>
+      <button class="panel" id="player" aria-label="우리 지역의 AI 기본사회 지표와 복구 현황"></button>
+      <div class="extras">
+        <button class="panel" id="begin">
+          <span class="art" data-art="rocket"></span>모드 · 직업 · 국가
+        </button>
+        <button class="panel" id="desk"></button>
+      </div>
       <button id="world" class="panel" aria-label="국제 동향과 투자 영향"></button>
       <div class="views">
         <button class="round" id="out" data-symbol="out" aria-label="보드 축소"></button
